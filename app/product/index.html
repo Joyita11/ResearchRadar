@@ -1,0 +1,79 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <meta name="color-scheme" content="light dark">
+  <meta name="description" content="ResearchRadar helps you organize research, discover related papers, compare evidence and create cited reports.">
+  <script>
+    try {
+      document.documentElement.dataset.theme = localStorage.getItem("marketlab-theme") ||
+        (matchMedia("(prefers-color-scheme: dark)").matches ? "dark" : "light");
+    } catch {}
+  </script>
+  <title>ResearchRadar | Research Workspace</title>
+  <link rel="icon" href="/assets/favicon.svg" type="image/svg+xml">
+  <link rel="stylesheet" href="/assets/styles.css">
+  <script src="/assets/academic.js" defer></script>
+  <script src="/assets/academic-report.js" defer></script>
+  <script src="/assets/ai-synthesis.js" defer></script>
+  <script src="/assets/app.js" defer></script>
+</head>
+<body>
+  <a class="skip-link" href="#main">Skip to content</a>
+  <header class="topbar">
+    <div class="nav-inner">
+      <a class="brand" href="#home" aria-label="ResearchRadar home">
+        <span class="brand-mark" aria-hidden="true"><svg viewBox="0 0 40 40"><path d="M8 28V20L16 15V28M17 28V13L25 8V28M26 28V17L33 12V28"/></svg></span>
+        <span>ResearchRadar<span class="brand-dot">.</span></span>
+      </a>
+      <nav id="main-nav" aria-label="Main navigation">
+        <a href="#home" data-nav="home">Home</a>
+        <a href="#workspace" data-nav="workspace">Workspace</a>
+        <a href="#academic" data-nav="academic">Academic review</a>
+        <a href="#reports" data-nav="reports">Reports</a>
+        <a href="#models" data-nav="models">Model insights</a>
+      </nav>
+      <div class="nav-actions">
+        <button id="menu-toggle" class="menu-toggle" type="button" aria-controls="main-nav" aria-expanded="false" aria-label="Open navigation menu">
+          <svg class="icon" viewBox="0 0 24 24" aria-hidden="true"><path d="M4 7h16M4 12h16M4 17h16"/></svg><span>Menu</span>
+        </button>
+        <button id="theme-toggle" class="icon-button" aria-label="Switch color theme" title="Switch color theme"></button>
+      </div>
+    </div>
+  </header>
+  <main id="main" class="main" tabindex="-1"><div class="loading">Opening workspace…</div></main>
+  <div id="work-status" class="work-status" role="status" aria-live="polite" hidden>
+    <span class="work-spinner" aria-hidden="true"></span><span id="work-message"></span>
+  </div>
+  <dialog id="project-dialog">
+    <form id="project-form">
+      <div class="dialog-head"><div><div class="eyebrow">Research workspace</div><h2 id="dialog-title">New project</h2></div>
+        <button type="button" class="icon-button" data-action="close-dialog" aria-label="Close">×</button></div>
+      <label>Project name<input name="name" required maxlength="120" placeholder="e.g. Battery market outlook"></label>
+      <label>Project type<select name="analysis_mode" id="project-type">
+        <option value="academic">Research project</option>
+        <option value="market">Market analysis</option>
+      </select></label>
+      <label>Research question<textarea name="question" required minlength="5" maxlength="1200" rows="3" placeholder="What would you like to investigate?"></textarea></label>
+      <fieldset id="market-fields" class="project-market-fields"><legend>Market details</legend>
+        <div class="form-grid"><label>Market<input name="market" maxlength="120" placeholder="e.g. Electric vehicles"></label>
+        <label>Region<input name="region" maxlength="120" placeholder="e.g. India"></label></div>
+        <label>Time range<input name="time_range" maxlength="80" placeholder="e.g. 2024–2026"></label>
+        <label>Companies to compare <span class="optional">Optional</span><input name="companies" maxlength="500" placeholder="Separate names with commas"></label>
+      </fieldset>
+      <div class="dialog-actions"><button type="button" class="button secondary" data-action="close-dialog">Cancel</button><button class="button primary" type="submit">Create project</button></div>
+    </form>
+  </dialog>
+  <dialog id="delete-project-dialog" class="confirm-dialog">
+    <form id="delete-project-form">
+      <div class="eyebrow">Delete project</div><h2>Remove this project?</h2>
+      <p id="delete-project-copy" class="subtle"></p>
+      <p class="subtle">Its documents, saved papers and reports will also be removed from this browser.</p>
+      <div class="dialog-actions"><button type="button" class="button secondary" data-action="close-delete">Keep project</button>
+        <button type="submit" class="button danger">Delete project</button></div>
+    </form>
+  </dialog>
+  <div id="toast" class="toast" role="status" aria-live="polite"></div>
+</body>
+</html>

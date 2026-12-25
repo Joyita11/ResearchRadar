@@ -1,0 +1,144 @@
+{
+  "dataset": "Manually specified expected facts for the fictional verification demo. Values refer to its invented dealer panel.",
+  "runs": [
+    {
+      "unique_expected": 5,
+      "unique_extracted": 5,
+      "claim_precision": 1.0,
+      "claim_recall": 1.0,
+      "status_accuracy_on_matched": 1.0,
+      "source_and_gold_supported_passages": 6,
+      "claim_passages": 6,
+      "citation_audit": {
+        "checked": 15,
+        "supported": 15,
+        "unsupported": []
+      },
+      "elapsed_ms": 447,
+      "step_times": [
+        {
+          "name": "Collect local evidence",
+          "elapsed_ms": 4
+        },
+        {
+          "name": "Retrieve relevant passages",
+          "elapsed_ms": 17
+        },
+        {
+          "name": "Classify market signals",
+          "elapsed_ms": 218
+        },
+        {
+          "name": "Discover topics",
+          "elapsed_ms": 14
+        },
+        {
+          "name": "Backtest time series",
+          "elapsed_ms": 31
+        },
+        {
+          "name": "Check claims and compare companies",
+          "elapsed_ms": 2
+        },
+        {
+          "name": "Compile cited report",
+          "elapsed_ms": 1
+        }
+      ],
+      "paid_api_calls": 0
+    },
+    {
+      "unique_expected": 5,
+      "unique_extracted": 5,
+      "claim_precision": 1.0,
+      "claim_recall": 1.0,
+      "status_accuracy_on_matched": 1.0,
+      "source_and_gold_supported_passages": 6,
+      "claim_passages": 6,
+      "citation_audit": {
+        "checked": 15,
+        "supported": 15,
+        "unsupported": []
+      },
+      "elapsed_ms": 106,
+      "step_times": [
+        {
+          "name": "Collect local evidence",
+          "elapsed_ms": 2
+        },
+        {
+          "name": "Retrieve relevant passages",
+          "elapsed_ms": 3
+        },
+        {
+          "name": "Classify market signals",
+          "elapsed_ms": 2
+        },
+        {
+          "name": "Discover topics",
+          "elapsed_ms": 10
+        },
+        {
+          "name": "Backtest time series",
+          "elapsed_ms": 21
+        },
+        {
+          "name": "Check claims and compare companies",
+          "elapsed_ms": 1
+        },
+        {
+          "name": "Compile cited report",
+          "elapsed_ms": 0
+        }
+      ],
+      "paid_api_calls": 0
+    },
+    {
+      "unique_expected": 5,
+      "unique_extracted": 5,
+      "claim_precision": 1.0,
+      "claim_recall": 1.0,
+      "status_accuracy_on_matched": 1.0,
+      "source_and_gold_supported_passages": 6,
+      "claim_passages": 6,
+      "citation_audit": {
+        "checked": 15,
+        "supported": 15,
+        "unsupported": []
+      },
+      "elapsed_ms": 107,
+      "step_times": [
+        {
+          "name": "Collect local evidence",
+          "elapsed_ms": 3
+        },
+        {
+          "name": "Retrieve relevant passages",
+          "elapsed_ms": 3
+        },
+        {
+          "name": "Classify market signals",
+          "elapsed_ms": 2
+        },
+        {
+          "name": "Discover topics",
+          "elapsed_ms": 10
+        },
+        {
+          "name": "Backtest time series",
+          "elapsed_ms": 21
+        },
+        {
+          "name": "Check claims and compare companies",
+          "elapsed_ms": 1
+        },
+        {
+          "name": "Compile cited report",
+          "elapsed_ms": 0
+        }
+      ],
+      "paid_api_calls": 0
+    }
+  ],
+  "scope": "Synthetic fixture only. Human review is needed for real-world factual support and usefulness."
+}

@@ -1,0 +1,11 @@
+.venv
+node_modules
+.git
+data
+tmp
+tests
+docs
+__pycache__
+*.pdf
+market_research_milestones.html
+app/static

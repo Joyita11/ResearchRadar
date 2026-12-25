@@ -1,0 +1,14 @@
+{
+  "name": "marketlab-browser-ai-build",
+  "private": true,
+  "version": "1.0.0",
+  "scripts": {
+    "build": "esbuild engine.js --bundle --format=esm --platform=browser --target=es2022 --minify --outfile=../product/ai-engine.js"
+  },
+  "dependencies": {
+    "@mlc-ai/web-llm": "0.2.89"
+  },
+  "devDependencies": {
+    "esbuild": "0.25.12"
+  }
+}

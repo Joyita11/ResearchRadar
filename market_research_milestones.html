@@ -1,0 +1,161 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<title>AI-Powered Multi Agent System for Market Analysis and Research</title>
+<style>
+@page { size: A4; margin: 17mm 19mm; }
+* { box-sizing: border-box; }
+body { font-family: "Segoe UI", Arial, sans-serif; color: #203246; font-size: 11pt; line-height: 1.45; margin: 0; }
+section { break-after: page; }
+section:last-child { break-after: auto; }
+.eyebrow { color: #087b82; font-size: 9pt; font-weight: 700; letter-spacing: 1.4px; text-transform: uppercase; }
+h1 { font-size: 29pt; line-height: 1.12; color: #142c46; margin: 12pt 0; }
+h2 { font-size: 21pt; line-height: 1.2; color: #142c46; margin: 9pt 0 12pt; }
+h3 { font-size: 13pt; color: #087b82; margin: 16pt 0 5pt; }
+p { margin: 5pt 0 9pt; }
+ul, ol { padding-left: 20pt; margin: 5pt 0 10pt; }
+li { margin: 4pt 0; }
+.box { background: #edf5f5; border-left: 3pt solid #087b82; padding: 9pt 12pt; margin: 11pt 0; }
+.flow { display: grid; grid-template-columns: 1fr 1fr; gap: 6pt; margin: 8pt 0; }
+.node { padding: 7pt 9pt; border: 1px solid #b8cbd3; border-radius: 4pt; }
+.wide { grid-column: span 2; background: #edf5f5; }
+.muted { color: #52677a; font-size: 9.5pt; }
+table { width: 100%; border-collapse: collapse; margin: 8pt 0; font-size: 10pt; }
+th, td { border-bottom: 1px solid #cbd7dd; padding: 6pt; text-align: left; vertical-align: top; }
+th { background: #edf5f5; color: #142c46; }
+.tag { color: #087b82; font-weight: 700; }
+</style>
+</head>
+<body>
+<section>
+<div class="eyebrow">Project implementation plan · 01</div>
+<h1>AI-Powered Multi Agent System for Market Analysis and Research</h1>
+<p class="muted">Proposed eight-week development plan · Four milestones</p>
+<h3>1. Objective</h3>
+<p>Build a research platform that coordinates specialized AI agents to collect market evidence, analyze competitors and trends, and produce structured reports with traceable sources. Users submit a research question, review progress and inspect the evidence behind the findings.</p>
+<h3>2. Expected outcomes</h3>
+<ul>
+<li>Working research workspace with project creation and report history.</li>
+<li>Coordinated agents for planning, research, analysis, verification and reporting.</li>
+<li>Source-linked findings, competitor comparisons and trend summaries.</li>
+<li>Tested deployment with documentation and a repeatable demonstration.</li>
+</ul>
+<h3>3. Proposed architecture</h3>
+<div class="flow">
+<div class="node wide"><b>Research workspace</b> · User submits a topic, scope and time range</div>
+<div class="node wide"><b>Orchestrator</b> · Creates tasks, routes results and tracks execution</div>
+<div class="node"><b>Planner agent</b><br>Breaks the question into research tasks</div>
+<div class="node"><b>Research agent</b><br>Collects permitted sources and evidence</div>
+<div class="node"><b>Analysis agent</b><br>Compares competitors and identifies trends</div>
+<div class="node"><b>Verification agent</b><br>Checks claims against collected evidence</div>
+<div class="node wide"><b>Report agent</b> · Produces a cited report for user review</div>
+<div class="node wide"><b>Data layer</b> · Stores projects, source records, findings and run status</div>
+</div>
+<p class="muted">Agent roles can share one model. The orchestrator controls their sequence and handles failed or incomplete tasks.</p>
+</section>
+<section>
+<div class="eyebrow">Milestone 1 · Weeks 1–2</div>
+<h2>Project initialization, design and core setup</h2>
+<h3>Tasks</h3>
+<ol>
+<li>Define the target market research use cases, user inputs and report requirements.</li>
+<li>Design the agent workflow, data model and interfaces between agents.</li>
+<li>Create workspace wireframes for research requests, run status and reports.</li>
+<li>Set up the Python backend, frontend and database.</li>
+<li>Implement project creation, basic access control and a research request endpoint.</li>
+<li>Build a minimal orchestrator that runs a sample task and saves its status.</li>
+</ol>
+<h3>Outcomes</h3>
+<ul>
+<li>Documented architecture and database schema.</li>
+<li>Working application shell and research workspace.</li>
+<li>Initial orchestration flow with persisted run status.</li>
+</ul>
+<div class="box"><b>Evaluation at Week 2</b><br>Demonstrate a user creating a research project and launching a sample run. Confirm that the run status is stored and visible in the workspace.</div>
+</section>
+<section>
+<div class="eyebrow">Milestone 2 · Weeks 3–4</div>
+<h2>Research agents and evidence collection</h2>
+<h3>Tasks</h3>
+<ol>
+<li>Implement the planner agent to produce structured research tasks from a user query.</li>
+<li>Implement the research agent using approved APIs or user-provided documents.</li>
+<li>Extract and normalize text, dates, source titles and URLs or document references.</li>
+<li>Deduplicate source records and store evidence with its provenance.</li>
+<li>Add orchestration for task execution, retries, timeouts and partial failures.</li>
+<li>Display collected sources and task progress in the workspace.</li>
+</ol>
+<h3>Outcomes</h3>
+<ul>
+<li>Functional planning and research agents.</li>
+<li>Searchable evidence records with source references.</li>
+<li>Research runs that expose progress and failure states.</li>
+</ul>
+<div class="box"><b>Evaluation at Week 4</b><br>Run a sample market question through planning and collection. Verify that each stored source has a reference and that a failed task is visible to the user.</div>
+</section>
+<section>
+<div class="eyebrow">Milestone 3 · Weeks 5–6</div>
+<h2>Market analysis, verification and reporting</h2>
+<h3>Tasks</h3>
+<ol>
+<li>Build the analysis agent for competitor comparisons, market trends and evidence-backed observations.</li>
+<li>Calculate quantitative indicators only when the collected data supports them, recording units and dates.</li>
+<li>Implement verification that links claims to evidence and flags unsupported or conflicting claims.</li>
+<li>Build the report agent to produce an executive summary, findings, limitations and references.</li>
+<li>Develop a dashboard for comparisons, trends and report history.</li>
+<li>Add report export in PDF or a structured text format.</li>
+</ol>
+<h3>Outcomes</h3>
+<ul>
+<li>Integrated analysis and verification workflow.</li>
+<li>Readable, source-linked market research reports.</li>
+<li>Dashboard views and downloadable reports.</li>
+</ul>
+<div class="box"><b>Evaluation at Week 6</b><br>Generate a report from a prepared evidence set. Check that material claims link to supporting sources and that unsupported claims are flagged for review.</div>
+</section>
+<section>
+<div class="eyebrow">Milestone 4 · Weeks 7–8</div>
+<h2>Testing, deployment and documentation</h2>
+<h3>Tasks</h3>
+<ol>
+<li>Test individual agents, the orchestration workflow and report generation.</li>
+<li>Evaluate sample reports for citation coverage, factual support and usefulness.</li>
+<li>Test missing sources, conflicting evidence, timeouts and model failures.</li>
+<li>Improve response time and cost tracking using representative research runs.</li>
+<li>Package the application with Docker and deploy to the chosen environment.</li>
+<li>Prepare setup instructions, architecture documentation and a demonstration.</li>
+</ol>
+<h3>Outcomes</h3>
+<ul>
+<li>Deployed end-to-end research application.</li>
+<li>Documented test results and known limitations.</li>
+<li>Reproducible setup and final demonstration.</li>
+</ul>
+<div class="box"><b>Evaluation at Week 8</b><br>Demonstrate a complete research run from request to exported report. Review test results and confirm the application can be started using the documentation.</div>
+</section>
+<section>
+<div class="eyebrow">Delivery reference · 06</div>
+<h2>Evaluation and proposed technology</h2>
+<h3>Suggested stack</h3>
+<table>
+<tr><th>Area</th><th>Suggested tools</th></tr>
+<tr><td>Backend and agents</td><td>Python, FastAPI, an LLM API and an orchestration library such as LangGraph</td></tr>
+<tr><td>Frontend</td><td>React, TypeScript, a chart library</td></tr>
+<tr><td>Storage and jobs</td><td>PostgreSQL; Redis and a worker if background jobs are needed</td></tr>
+<tr><td>Sources</td><td>Approved market data APIs and user-provided documents</td></tr>
+<tr><td>Deployment and testing</td><td>Docker, Docker Compose, pytest and a chosen hosting platform</td></tr>
+</table>
+<h3>Performance measures</h3>
+<ul>
+<li><b>Evidence quality</b> · Share of material claims with supporting citations; review a labeled sample for accuracy.</li>
+<li><b>Workflow reliability</b> · Completed runs, failed tasks and recovery behavior.</li>
+<li><b>Efficiency</b> · End-to-end run time, model usage and cost per report.</li>
+<li><b>Usability</b> · Ability to submit a request, inspect sources and export a report.</li>
+</ul>
+<h3>Example quantitative goals</h3>
+<p>For a small, predefined test set, target at least 90% citation coverage for material factual claims and successful completion of at least 9 of 10 runs. Establish a baseline for time and cost in Week 4, then compare it with Week 8 results.</p>
+<p class="muted">These are proposed targets. Confirm the test set, budget and source access before treating them as acceptance thresholds. The platform is intended for research support and requires human review of conclusions.</p>
+</section>
+</body>
+</html>
