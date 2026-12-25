@@ -1,0 +1,10 @@
+{
+  "description": "Manually specified expected facts for the fictional verification demo. Values refer to its invented dealer panel.",
+  "claims": [
+    {"company": "VoltSpring", "metric": "market share", "year": "2026", "value": 38, "unit": "%", "status": "matching sources"},
+    {"company": "VoltSpring", "metric": "market share", "year": "2025", "value": 32, "unit": "%", "status": "single source"},
+    {"company": "TerraDrive", "metric": "market share", "year": "2026", "value": 34, "unit": "%", "status": "potential conflict"},
+    {"company": "TerraDrive", "metric": "market share", "year": "2026", "value": 31, "unit": "%", "status": "potential conflict"},
+    {"company": "CityCell", "metric": "market share", "year": "2026", "value": 18, "unit": "%", "status": "single source"}
+  ]
+}

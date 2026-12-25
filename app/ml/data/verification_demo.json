@@ -1,0 +1,21 @@
+{
+  "companies": ["VoltSpring", "TerraDrive", "CityCell"],
+  "documents": [
+    {
+      "name": "Fictional India EV dealer panel",
+      "text": "In the 2026 Indian electric vehicle dealer panel, VoltSpring reported a market share of 38 percent. In the 2026 Indian electric vehicle dealer panel, TerraDrive recorded a market share of 34 percent. Electric vehicle buyers in smaller Indian cities requested affordable leasing plans."
+    },
+    {
+      "name": "Fictional panel follow-up",
+      "text": "The 2026 Indian electric vehicle dealer panel put VoltSpring market share at 38%. The 2025 Indian electric vehicle dealer panel put VoltSpring market share at 32%. Battery supply delays affected Indian electric vehicle deliveries in 2026."
+    },
+    {
+      "name": "Fictional trade bulletin",
+      "text": "A 2026 Indian electric vehicle dealer panel summary listed TerraDrive market share at 31 percent. Fleet buyers requested more public charging support from electric vehicle suppliers."
+    },
+    {
+      "name": "Fictional regional review",
+      "text": "CityCell achieved a 2026 market share of 18 percent in the Indian electric vehicle dealer panel. Electric vehicle subsidies helped commercial fleet buyers in the fictional market."
+    }
+  ]
+}

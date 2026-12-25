@@ -1,0 +1,34 @@
+{
+  "notice": "Entirely fictional teaching dataset. Companies, figures and source titles are invented.",
+  "companies": ["VoltSpring", "TerraDrive", "CityCell"],
+  "documents": [
+    {
+      "name": "Synthetic dealer survey - 2024",
+      "text": "In 2024, Indian electric vehicle buyers in the synthetic dealer survey placed 1,200 orders, up from 950 in the previous year. VoltSpring led the survey with 38 percent of electric vehicle orders, while TerraDrive held 27 percent. High upfront prices remained a barrier for first-time electric vehicle buyers in 2024. CityCell entered two regional electric vehicle dealerships and competed on longer warranties."
+    },
+    {
+      "name": "Synthetic fleet review - 2025",
+      "text": "In 2025, Indian electric vehicle fleet orders increased to 1,800 in the fictional panel as delivery operators expanded purchases. TerraDrive gained electric vehicle fleet contracts by offering lower maintenance costs than rival suppliers. In 2025, a shortage of battery cells delayed electric vehicle deliveries by six weeks. VoltSpring expanded its dealer network to compete with TerraDrive in fleet sales."
+    },
+    {
+      "name": "Synthetic policy bulletin - 2025",
+      "text": "In 2025, the fictional Indian electric vehicle program extended purchase subsidies for eligible commercial fleets. The electric vehicle policy required new domestic battery content certification for subsidy eligibility. A proposed charging standard in 2025 would require common connectors for public stations. Delays in electric vehicle subsidy payments created cash flow risk for small fleet operators."
+    },
+    {
+      "name": "Synthetic battery pilot - 2025",
+      "text": "In 2025, CityCell tested a modular electric vehicle battery that reduced replacement time in pilot workshops. VoltSpring demonstrated a faster electric vehicle charging prototype in a controlled laboratory trial. The pilot did not establish commercial demand for the new charging technology. Battery material price volatility increased cost uncertainty for electric vehicle manufacturers."
+    },
+    {
+      "name": "Synthetic dealer survey - 2026",
+      "text": "In 2026, the fictional Indian electric vehicle dealer panel recorded 2,300 orders, compared with 1,800 in 2025. TerraDrive increased its share of electric vehicle orders to 34 percent as competing brands reduced prices. CityCell expanded electric vehicle distribution into three additional cities in 2026. Surveyed buyers continued to report limited public charging access as a concern for electric vehicle adoption."
+    },
+    {
+      "name": "Synthetic operations review - 2026",
+      "text": "In 2026, Indian electric vehicle manufacturers reported longer delivery times after disruptions at battery suppliers. A new fictional electric vehicle reporting rule required quarterly disclosure of domestic sourcing. VoltSpring introduced automated quality checks that reduced battery inspection time in its pilot. Electric vehicle fleet buyers requested more affordable leasing plans as financing costs increased."
+    },
+    {
+      "name": "Synthetic buyer interviews - 2026",
+      "text": "Indian electric vehicle fleet operators in the 2026 interview panel preferred suppliers with reliable service coverage. TerraDrive and CityCell competed for fleet contracts by offering bundled charging support. In 2026, electric vehicle buyers in smaller cities reported growing interest in lower priced models. Researchers observed improved battery range in a fictional electric vehicle test, but fleet reliability remained uncertain."
+    }
+  ]
+}
