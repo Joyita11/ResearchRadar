@@ -27,6 +27,9 @@ function sourceLink(value) {
 }
 const state = {projects:[], reports:[], academic:[]};
 let database, toastTimer, busy = false;
+let accountReady=false, accountConfigured=false, currentUser=null;
+let workspaces=[], activeWorkspace=null, remoteRevision=0, syncBusy=false, syncConflict=false;
+let localDirty=false, accountGuestMode=false, accountSwitching=false, syncPollBusy=false, cloudPollTimer;
 
 function toast(message) {
   const el = $("#toast");
@@ -44,26 +47,65 @@ function openStore() {
     request.onblocked = () => reject(new Error("Close other ResearchRadar tabs and try again."));
   });
 }
-function readStore() {
+function readStore(key="state") {
   return new Promise((resolve, reject) => {
-    const request = database.transaction("workspace").objectStore("workspace").get("state");
+    const request = database.transaction("workspace").objectStore("workspace").get(key);
     request.onsuccess = () => resolve(request.result);
     request.onerror = () => reject(request.error);
   });
 }
-function save() {
+function writeStore(key, value) {
   return new Promise((resolve, reject) => {
     if (!database) { reject(new Error("Browser storage is unavailable.")); return; }
     const transaction = database.transaction("workspace", "readwrite");
-    transaction.objectStore("workspace").put({projects:state.projects,reports:state.reports,academic:state.academic}, "state");
+    transaction.objectStore("workspace").put(value, key);
     transaction.oncomplete = resolve;
     transaction.onerror = () => reject(transaction.error);
     transaction.onabort = () => reject(transaction.error || new Error("Could not save workspace."));
   });
 }
+function deleteStore(key) {
+  return new Promise((resolve, reject) => {
+    if (!database) { reject(new Error("Browser storage is unavailable.")); return; }
+    const transaction=database.transaction("workspace","readwrite");
+    transaction.objectStore("workspace").delete(key);
+    transaction.oncomplete=resolve;
+    transaction.onerror=()=>reject(transaction.error);
+  });
+}
+function stateSnapshot() {
+  return {projects:state.projects,reports:state.reports,academic:state.academic};
+}
+function applyState(value) {
+  state.projects = Array.isArray(value?.projects) ? value.projects : [];
+  state.reports = Array.isArray(value?.reports) ? value.reports : [];
+  state.academic = Array.isArray(value?.academic) ? value.academic : [];
+}
+async function save() {
+  const snapshot=stateSnapshot();
+  const key=activeWorkspace ? `workspace:${activeWorkspace.id}` : "state";
+  localDirty=true;
+  await writeStore(key,snapshot);
+  if (currentUser && activeWorkspace) {
+    const pendingKey=`pending:${activeWorkspace.id}`;
+    await writeStore(pendingKey,snapshot);
+    if (syncConflict) return;
+    syncBusy=true;
+    try {
+      remoteRevision=Number(await ResearchRadarAccount.saveWorkspace(activeWorkspace.id,snapshot,remoteRevision));
+      await deleteStore(pendingKey);
+      localDirty=false;
+    } catch (error) {
+      syncConflict=true;
+      throw error;
+    } finally { syncBusy=false; }
+  } else localDirty=false;
+}
 async function persist() {
   try { await save(); }
-  catch { toast("Could not save in this browser. Export your workspace to keep a copy."); }
+  catch (error) {
+    toast(error.message || "Could not save this workspace. Export a backup to keep a copy.");
+  }
 }
 async function api(path, body) {
   const encoded = body === undefined ? undefined : JSON.stringify(body);
@@ -208,7 +250,7 @@ function projectList() {
   return pageHeading("Research workspace","Your projects","Manage research questions and the sources behind each report.",
     action("New project","new-project","plus","primary")) +
     (cards ? `<div class="card-grid">${cards}</div>` : empty("Create your first project","Add a research question and sources to begin.","folder")) +
-    `<section class="section panel"><h3>Workspace backup</h3><p class="subtle">Projects and reports are saved in this browser. Export a backup to move them to another browser.</p>
+    `<section class="section panel"><h3>Workspace backup</h3><p class="subtle">${currentUser ? "Export a copy of this workspace as a portable backup." : "Projects and reports are saved in this browser. Export a backup to move them to another browser."}</p>
     <div class="actions">${action("Export workspace","backup","download")}<label class="button secondary">Import workspace<input id="import-file" type="file" accept=".json" hidden></label></div></section>`;
 }
 function projectView(id) {
@@ -370,18 +412,266 @@ async function modelView() {
       ${card.confusion_matrix.map((row,i)=>`<tr><th scope="row">${esc(card.labels[i])}</th>${row.map((n,j)=>`<td${i===j ? ' style="background:var(--matrix-hit,var(--soft))"' : ""}>${n}</td>`).join("")}</tr>`).join("")}</tbody></table></div></section>`;
   } catch (error) { if (location.hash === "#models") main.innerHTML = empty("Evaluation unavailable",error.message,"layers"); }
 }
+function landingPage() {
+  return `<div class="landing-hero">
+    <div class="landing-copy"><div class="eyebrow">Research, together</div>
+      <h1>Good research moves the whole team forward.</h1>
+      <p>Bring papers, findings and market evidence into one clear workspace. Work on your own or invite your research group to build the picture together.</p>
+      <div class="actions"><a class="button primary" href="#auth/signup">Create your free account ${icon("arrow")}</a>
+        <a class="button secondary" href="#auth/signin">Sign in</a></div>
+      <a class="landing-guest" href="#workspace" data-guest="true">Continue in this browser without an account →</a>
+    </div>${heroArt()}
+  </div>
+  <section class="landing-proof"><div><span>01</span><b>Keep your work in one place</b><p>Save documents, papers, comparisons and reports in a personal workspace.</p></div>
+    <div><span>02</span><b>Make it a group workspace</b><p>Share an invite code so everyone can add sources and continue the same research.</p></div>
+    <div><span>03</span><b>Turn evidence into a report</b><p>Compare methods and findings, then review a cited AI synthesis together.</p></div></section>
+  <section class="landing-bottom"><div><div class="eyebrow">From question to evidence</div><h2>A calmer way to do the research work.</h2>
+    <p class="subtle">ResearchRadar keeps your workflow simple: make a workspace, add your sources, compare what you find and share the report.</p></div>
+    <div class="landing-steps"><div><i>1</i><span><b>Create or join a workspace</b><small>Start personal, or use an invite from your group.</small></span></div>
+      <div><i>2</i><span><b>Add documents and papers</b><small>Upload findings and search public research.</small></span></div>
+      <div><i>3</i><span><b>Review the comparisons</b><small>Explore evidence, gaps, charts and report exports.</small></span></div></div></section>
+  <footer class="landing-footer"><span>ResearchRadar</span><span>Clearer research, shared progress.</span><a href="#auth/signup">Get started →</a></footer>`;
+}
+function authPage(mode) {
+  const signup=mode==="signup";
+  return `<div class="auth-shell"><section class="auth-story"><div class="eyebrow">ResearchRadar account</div>
+      <h1>${signup ? "Make room for better research." : "Welcome back to your research."}</h1>
+      <p>${signup ? "Your personal workspace is ready for your questions, documents and reports. Invite a group whenever you need to collaborate." : "Sign in to pick up where your personal or shared workspace left off."}</p>
+      <div class="auth-story-note">${icon("layers")} <span>One account. Your research spaces, all in reach.</span></div>
+    </section><section class="panel auth-card"><div class="eyebrow">${signup ? "Get started" : "Your account"}</div>
+      <h2>${signup ? "Create an account" : "Sign in"}</h2>
+      <p class="subtle">${signup ? "Use your email to save research across devices and collaborate." : "Use the email and password for your ResearchRadar account."}</p>
+      ${accountConfigured ? `<form id="auth-form" class="stack" data-mode="${signup ? "signup" : "signin"}">
+        <label>Email address<input type="email" name="email" autocomplete="email" required maxlength="254" placeholder="you@example.com"></label>
+        <label>Password<input type="password" name="password" autocomplete="${signup ? "new-password" : "current-password"}" required minlength="8" maxlength="128" placeholder="At least 8 characters"></label>
+        ${signup ? `<label>Confirm password<input type="password" name="confirm" autocomplete="new-password" required minlength="8" maxlength="128"></label>` : ""}
+        <button class="button primary auth-submit" type="submit">${signup ? "Create account" : "Sign in"}</button>
+        <p id="auth-message" class="auth-message" role="status" aria-live="polite"></p>
+      </form>` : `<div class="setup-notice"><b>Account sync needs setup.</b><p>The app owner needs to connect the free Supabase database first. You can still use the browser-only workspace.</p>
+        <a class="button secondary" href="#workspace" data-guest="true">Continue in this browser</a></div>`}
+      <p class="auth-switch">${signup ? `Already have an account? <a href="#auth/signin">Sign in</a>` : `New to ResearchRadar? <a href="#auth/signup">Create an account</a>`}</p>
+      <a class="auth-back" href="#home">← Back to home</a></section></div>`;
+}
+function updateAccountHeader() {
+  const links=$(".account-auth-links"), profile=$("#profile-switcher");
+  if (!links || !profile) return;
+  links.hidden=!!currentUser;
+  profile.hidden=!currentUser;
+  if (!currentUser) return;
+  const email=currentUser.email || "Researcher", label=currentUser.user_metadata?.full_name || email.split("@")[0];
+  $("#profile-label").textContent=label;
+  $("#profile-initial").textContent=(label.trim()[0] || "R").toUpperCase();
+  const menu=$("#profile-menu");
+  menu.innerHTML=`<div class="profile-heading"><span class="eyebrow">Signed in</span><b>${esc(email)}</b></div>
+    <div class="profile-workspaces"><div class="profile-menu-label">Your workspaces</div>
+      ${workspaces.map(space=>`<button type="button" class="profile-space ${space.id===activeWorkspace?.id ? "is-current" : ""}" data-account-action="switch" data-id="${esc(space.id)}">
+        <span class="workspace-dot ${space.kind=== "shared" ? "is-shared" : ""}">${space.kind==="shared" ? "↗" : "◌"}</span><span>${esc(space.name)}<small>${space.kind==="shared" ? "Shared workspace" : "Personal workspace"}</small></span>${space.id===activeWorkspace?.id ? `<b>✓</b>` : ""}</button>`).join("")}
+    </div><div class="profile-menu-actions"><button type="button" data-account-action="create-personal">＋ New personal workspace</button>
+      <button type="button" data-account-action="create-shared">＋ Create group workspace</button>
+      <button type="button" data-account-action="join">↗ Join with invite code</button>
+      ${activeWorkspace?.kind==="shared" ? `<button type="button" data-account-action="invite">♧ Share invite code</button>` : ""}
+      <button type="button" class="profile-signout" data-account-action="signout">Sign out</button></div>`;
+}
+function syncBanner() {
+  if (!syncConflict || !currentUser || !activeWorkspace) return "";
+  return `<section class="sync-banner" role="alert"><div><b>Some changes are saved only on this device.</b>
+      <p>Keep the draft, load the latest group copy, or deliberately replace the shared copy for everyone.</p></div>
+    <div class="actions"><button type="button" class="button secondary" data-account-action="export-draft">Download draft</button>
+      <button type="button" class="button secondary" data-account-action="use-cloud">Use shared version</button>
+      <button type="button" class="button danger" data-account-action="replace-cloud">Replace shared version</button></div></section>`;
+}
+function workspaceContext() {
+  if (!currentUser || !activeWorkspace) return "";
+  return `<div class="workspace-context"><span class="workspace-context-mark ${activeWorkspace.kind==="shared" ? "is-shared" : ""}">${activeWorkspace.kind==="shared" ? "↗" : "◌"}</span>
+    <span><small>${activeWorkspace.kind==="shared" ? "Group workspace" : "Personal workspace"}</small><b>${esc(activeWorkspace.name)}</b></span>
+    <button type="button" class="button secondary" data-account-action="open-profile">Switch workspace</button></div>`;
+}
+function workspaceDialog(mode, inviteCode="") {
+  const dialog=$("#workspace-dialog"), content=$("#workspace-dialog-content");
+  const heading=mode==="join" ? "Join a group workspace" : mode==="invite" ? "Invite your research group" : mode==="create-shared" ? "Create a group workspace" : "Create a personal workspace";
+  if (mode==="invite" && inviteCode) {
+    content.innerHTML=`<div class="dialog-head"><div><div class="eyebrow">Shared access</div><h2>${heading}</h2></div><button class="icon-button" type="button" data-account-action="close-dialog" aria-label="Close">×</button></div>
+      <p class="subtle">Anyone with this code and a ResearchRadar account can join and contribute to this workspace.</p>
+      <div class="invite-code"><code>${esc(inviteCode)}</code><button type="button" class="button secondary" data-account-action="copy-invite" data-code="${esc(inviteCode)}">Copy code</button></div>
+      <div class="dialog-actions"><button type="button" class="button primary" data-account-action="close-dialog">Done</button></div>`;
+  } else if (mode==="join") {
+    content.innerHTML=`<div class="dialog-head"><div><div class="eyebrow">Shared access</div><h2>${heading}</h2></div><button class="icon-button" type="button" data-account-action="close-dialog" aria-label="Close">×</button></div>
+      <p class="subtle">Paste the invite code shared by a workspace member.</p><form id="join-workspace-form" class="stack"><label>Invite code<input name="code" required minlength="6" maxlength="20" autocomplete="off" placeholder="e.g. A1B2C3D4E5"></label><div class="dialog-actions"><button class="button secondary" type="button" data-account-action="close-dialog">Cancel</button><button class="button primary" type="submit">Join workspace</button></div></form>`;
+  } else {
+    const shared=mode==="create-shared";
+    content.innerHTML=`<div class="dialog-head"><div><div class="eyebrow">New workspace</div><h2>${heading}</h2></div><button class="icon-button" type="button" data-account-action="close-dialog" aria-label="Close">×</button></div>
+      <p class="subtle">${shared ? "Everyone who joins can add papers, documents and reports." : "A separate space for your own research and reports."}</p>
+      <form id="create-workspace-form" class="stack" data-kind="${shared ? "shared" : "personal"}"><label>Workspace name<input name="name" required minlength="1" maxlength="80" placeholder="${shared ? "e.g. EV Market Research Group" : "e.g. My research"}"></label>
+      <div class="dialog-actions"><button class="button secondary" type="button" data-account-action="close-dialog">Cancel</button><button class="button primary" type="submit">Create workspace</button></div></form>`;
+  }
+  if (!dialog.open) dialog.showModal();
+}
+async function activateWorkspace(workspaceId, announce=true) {
+  const selected=workspaces.find(item=>item.id===workspaceId);
+  if (!selected || accountSwitching) return;
+  accountSwitching=true;
+  try {
+    const main=$("#main"); main.innerHTML='<div class="loading">Opening workspace…</div>';
+    const result=await ResearchRadarAccount.loadWorkspace(selected.id);
+    activeWorkspace=selected; remoteRevision=Number(result.revision || 0); syncConflict=false; localDirty=false;
+    const pending=await readStore(`pending:${selected.id}`);
+    if (pending) { applyState(pending); syncConflict=true; localDirty=true; }
+    else applyState(result.data || {});
+    await writeStore(`workspace:${selected.id}`,stateSnapshot());
+    try { localStorage.setItem(`researchradar-active-${currentUser.id}`, selected.id); } catch {}
+    accountGuestMode=false;
+    updateAccountHeader(); render();
+    if (announce) toast(pending ? `Opened ${selected.name}; a local draft needs attention` : `Opened ${selected.name}`);
+  } catch(error) { toast(error.message || "Could not open this workspace."); render(); }
+  finally { accountSwitching=false; }
+}
+async function initializeAccount() {
+  accountReady=false;
+  const result=await ResearchRadarAccount.init();
+  accountConfigured=result.configured;
+  currentUser=result.user;
+  if (!accountConfigured) {
+    accountGuestMode=false;
+    const saved=await readStore("state"); if (saved) applyState(saved);
+    accountReady=true; updateAccountHeader(); render(); return;
+  }
+  if (!currentUser) {
+    accountGuestMode=false;
+    accountReady=true; updateAccountHeader(); render(); return;
+  }
+  workspaces=await ResearchRadarAccount.listWorkspaces();
+  let legacy=await readStore("state"), createdPersonal=false;
+  if (!workspaces.length) {
+    const created=await ResearchRadarAccount.createWorkspace("Personal workspace","personal");
+    workspaces=await ResearchRadarAccount.listWorkspaces();
+    createdPersonal=true;
+    if (legacy && ((legacy.projects||[]).length || (legacy.reports||[]).length || (legacy.academic||[]).length)) {
+      activeWorkspace=workspaces.find(item=>item.id===created.workspace_id) || workspaces[0];
+      const result=await ResearchRadarAccount.loadWorkspace(activeWorkspace.id);
+      remoteRevision=Number(result.revision || 0);
+      applyState(legacy);
+      remoteRevision=Number(await ResearchRadarAccount.saveWorkspace(activeWorkspace.id,stateSnapshot(),remoteRevision));
+      await writeStore(`workspace:${activeWorkspace.id}`,stateSnapshot());
+      toast("Your browser research was moved into your personal workspace.");
+    }
+  }
+  if (!workspaces.length) throw new Error("No workspace is available for this account.");
+  let preferred=""; try { preferred=localStorage.getItem(`researchradar-active-${currentUser.id}`) || ""; } catch {}
+  const target=workspaces.find(item=>item.id===preferred) || workspaces.find(item=>item.id===activeWorkspace?.id) || workspaces[0];
+  if (!(createdPersonal && activeWorkspace?.id===target.id && legacy && ((legacy.projects||[]).length || (legacy.reports||[]).length || (legacy.academic||[]).length))) {
+    const loaded=await ResearchRadarAccount.loadWorkspace(target.id);
+    activeWorkspace=target; remoteRevision=Number(loaded.revision || 0);
+    const pending=await readStore(`pending:${target.id}`);
+    if (pending) { applyState(pending); syncConflict=true; localDirty=true; }
+    else applyState(loaded.data || {});
+    await writeStore(`workspace:${target.id}`,stateSnapshot());
+  } else activeWorkspace=target;
+  accountGuestMode=false; accountReady=true;
+  if (!syncConflict) localDirty=false;
+  updateAccountHeader();
+  if (!location.hash || location.hash==="#home" || location.hash.startsWith("#auth/")) location.hash="#home";
+  render();
+  clearInterval(cloudPollTimer);
+  cloudPollTimer=setInterval(syncWorkspace,7000);
+}
+async function syncWorkspace() {
+  const editing=document.activeElement?.matches("input, textarea, select") ||
+    $("#workspace-dialog").open || $("#project-dialog").open || $("#delete-project-dialog").open;
+  if (!accountReady || !currentUser || !activeWorkspace || document.hidden || syncBusy || syncPollBusy || localDirty || syncConflict || busy || editing) return;
+  syncPollBusy=true;
+  try {
+    const result=await ResearchRadarAccount.loadWorkspace(activeWorkspace.id);
+    if (Number(result.revision)>remoteRevision && !localDirty && !syncBusy) {
+      remoteRevision=Number(result.revision); applyState(result.data || {});
+      await writeStore(`workspace:${activeWorkspace.id}`,stateSnapshot());
+      render();
+      toast("Shared workspace updated");
+    }
+  } catch { /* Keep the current workspace usable if a brief network request fails. */ }
+  finally { syncPollBusy=false; }
+}
+function startLocalGuest() {
+  accountGuestMode=true;
+  if (accountConfigured && !currentUser) {
+    readStore("state").then(saved=>{ if (saved) applyState(saved); render(); }).catch(()=>{});
+  }
+  location.hash="#workspace";
+}
+async function handleAccountAction(action, id, button) {
+  if (action==="close-dialog") { $("#workspace-dialog").close(); return; }
+  if (action==="open-profile") {
+    const menu=$("#profile-menu"), profileButton=$("#profile-button");
+    menu.hidden=false; profileButton.setAttribute("aria-expanded","true"); profileButton.focus(); return;
+  }
+  if (action==="switch") { $("#profile-menu").hidden=true; $("#profile-button").setAttribute("aria-expanded","false"); await activateWorkspace(id); return; }
+  if (action==="create-personal" || action==="create-shared" || action==="join") {
+    $("#profile-menu").hidden=true; $("#profile-button").setAttribute("aria-expanded","false"); workspaceDialog(action); return;
+  }
+  if (action==="invite") {
+    $("#profile-menu").hidden=true; $("#profile-button").setAttribute("aria-expanded","false");
+    try { const code=await ResearchRadarAccount.createInvite(activeWorkspace.id); workspaceDialog("invite",code); }
+    catch(error) { toast(error.message); }
+    return;
+  }
+  if (action==="copy-invite") {
+    try { await navigator.clipboard.writeText(button.dataset.code); toast("Invite code copied"); }
+    catch { toast(`Invite code: ${button.dataset.code}`); }
+    return;
+  }
+  if (action==="export-draft") {
+    download(new Blob([JSON.stringify({version:1,...stateSnapshot()},null,2)],{type:"application/json"}),"researchradar-local-draft.json");
+    return;
+  }
+  if (action==="use-cloud") {
+    if (!activeWorkspace) return;
+    try {
+      const remote=await ResearchRadarAccount.loadWorkspace(activeWorkspace.id);
+      applyState(remote.data || {}); remoteRevision=Number(remote.revision || 0);
+      await deleteStore(`pending:${activeWorkspace.id}`);
+      await writeStore(`workspace:${activeWorkspace.id}`,stateSnapshot());
+      syncConflict=false; localDirty=false; render(); toast("Loaded the latest shared workspace");
+    } catch(error) { toast(error.message || "Could not load the shared workspace."); }
+    return;
+  }
+  if (action==="replace-cloud") {
+    if (!activeWorkspace || !window.confirm("Replace the latest shared workspace with this local draft? Other members will see the draft, and any newer shared changes may be overwritten.")) return;
+    const id=activeWorkspace.id, snapshot=stateSnapshot();
+    syncBusy=true;
+    try {
+      const latest=await ResearchRadarAccount.loadWorkspace(id);
+      remoteRevision=Number(await ResearchRadarAccount.saveWorkspace(id,snapshot,Number(latest.revision || 0)));
+      await deleteStore(`pending:${id}`); await writeStore(`workspace:${id}`,snapshot);
+      syncConflict=false; localDirty=false; render(); toast("Local draft replaced the shared workspace");
+    } catch(error) { toast(error.message || "Could not update the shared workspace."); }
+    finally { syncBusy=false; }
+    return;
+  }
+  if (action==="signout") {
+    try { await ResearchRadarAccount.signOut(); } catch(error) { toast(error.message); }
+    currentUser=null; workspaces=[]; activeWorkspace=null; accountGuestMode=false; remoteRevision=0; syncConflict=false; localDirty=false;
+    const saved=await readStore("state"); applyState(saved || {}); updateAccountHeader(); location.hash="#home"; render(); return;
+  }
+}
 function render() {
   const hash = location.hash.slice(1) || "home";
   const [requestedView,id] = hash.split("/");
   const view = requestedView === "overview" ? "home" : requestedView;
+  if (!accountReady) { $("#main").innerHTML='<div class="loading">Preparing your research workspace…</div>'; return; }
+  if (currentUser && view==="auth") { location.hash="#home"; return; }
+  if (accountConfigured && !currentUser && !accountGuestMode && view!=="home" && view!=="auth") {
+    location.hash="#auth/signin"; return;
+  }
   const nav = view === "project" ? "workspace" : view === "report" ? "reports" : view === "academic-report" ? "academic" : view;
   document.querySelectorAll("[data-nav]").forEach(a => {
     a.classList.toggle("active",a.dataset.nav===nav);
     if (a.dataset.nav===nav) a.setAttribute("aria-current","page"); else a.removeAttribute("aria-current");
   });
   const main = $("#main");
+  updateAccountHeader();
+  if (view==="auth") { main.innerHTML=`<div class="enter">${authPage(id==="signup" ? "signup" : "signin")}</div>`; return; }
+  if (view==="home" && !currentUser && !accountGuestMode) { main.innerHTML=`<div class="enter">${landingPage()}</div>`; return; }
   if (view === "models") { modelView(); return; }
-  main.innerHTML = `<div class="enter">${view==="home" ? homePage() : view==="workspace" ? projectList() : view==="project" ? projectView(id) :
+  main.innerHTML = `<div class="enter">${syncBanner()}${workspaceContext()}${view==="home" ? homePage() : view==="workspace" ? projectList() : view==="project" ? projectView(id) :
     view==="reports" ? reportsView() : view==="report" ? reportView(id) :
     view==="academic" ? academicPreview() : view==="academic-report" ? academicReport(id) : overview()}</div>`;
 }
@@ -432,7 +722,7 @@ async function runAction(button) {
   if (name === "delete-project") {
     const p=state.projects.find(x=>x.id===id); if (!p) return;
     const form=$("#delete-project-form"); form.dataset.projectId=id;
-    $("#delete-project-copy").textContent=`“${p.name}” and its saved reports will be removed from this browser.`;
+    $("#delete-project-copy").textContent=`“${p.name}” and its saved reports will be removed from this workspace${activeWorkspace?.kind==="shared" ? " for everyone in the group" : ""}.`;
     $("#delete-project-dialog").showModal(); return;
   }
   if (name === "close-delete") { $("#delete-project-dialog").close(); return; }
@@ -495,8 +785,26 @@ async function runAction(button) {
   finally { busy=false; button.disabled=false; }
 }
 document.addEventListener("click", event => {
+  const guestLink=event.target.closest("[data-guest]");
+  if (guestLink) { event.preventDefault(); startLocalGuest(); return; }
+  const accountButton=event.target.closest("[data-account-action]");
+  if (accountButton) {
+    event.preventDefault();
+    handleAccountAction(accountButton.dataset.accountAction,accountButton.dataset.id,accountButton);
+    return;
+  }
+  if (event.target.closest("#profile-button")) {
+    const menu=$("#profile-menu"), button=$("#profile-button"), open=menu.hidden;
+    menu.hidden=!open; button.setAttribute("aria-expanded",String(open)); return;
+  }
+  if (!event.target.closest(".profile-switcher")) {
+    $("#profile-menu").hidden=true; $("#profile-button").setAttribute("aria-expanded","false");
+  }
   const button=event.target.closest("[data-action]");
   if (button) runAction(button);
+});
+$("#workspace-dialog").addEventListener("click",event=>{
+  if (event.target===$("#workspace-dialog")) $("#workspace-dialog").close();
 });
 $("#project-form").addEventListener("submit",async event=>{
   event.preventDefault();
@@ -537,6 +845,47 @@ $("#project-dialog").addEventListener("close",()=>{
 document.addEventListener("submit",async event=>{
   const form=event.target;
   if (form.id==="project-form") return;
+  if (form.id==="auth-form") {
+    event.preventDefault();
+    const values=Object.fromEntries(new FormData(form)), message=$("#auth-message"), button=form.querySelector("button[type=submit]");
+    if (form.dataset.mode==="signup" && values.password!==values.confirm) { message.textContent="The passwords do not match."; message.classList.add("is-error"); return; }
+    button.disabled=true; message.textContent=""; message.classList.remove("is-error");
+    try {
+      if (form.dataset.mode==="signup") {
+        const result=await ResearchRadarAccount.signUp(values.email,values.password);
+        if (result.needsEmailConfirmation) {
+          message.textContent="Check your email for the confirmation link. Then return here and sign in.";
+          return;
+        }
+      } else await ResearchRadarAccount.signIn(values.email,values.password);
+      await initializeAccount(); location.hash="#home";
+    } catch(error) {
+      accountReady=true; currentUser=null; workspaces=[]; activeWorkspace=null; accountGuestMode=false;
+      try { await ResearchRadarAccount.signOut(); } catch {}
+      updateAccountHeader(); render();
+      const currentMessage=$("#auth-message");
+      if (currentMessage) { currentMessage.textContent=error.message || "Could not complete sign in."; currentMessage.classList.add("is-error"); }
+      else toast(error.message || "Could not open the account workspace.");
+    }
+    finally { button.disabled=false; }
+    return;
+  }
+  if (form.id==="create-workspace-form" || form.id==="join-workspace-form") {
+    event.preventDefault();
+    const button=form.querySelector("button[type=submit]"); button.disabled=true;
+    try {
+      let joinedId="", invite="";
+      if (form.id==="create-workspace-form") {
+        const result=await ResearchRadarAccount.createWorkspace(new FormData(form).get("name"),form.dataset.kind);
+        joinedId=result.workspace_id; invite=result.invite_code || "";
+      } else joinedId=await ResearchRadarAccount.joinWorkspace(new FormData(form).get("code"));
+      workspaces=await ResearchRadarAccount.listWorkspaces();
+      $("#workspace-dialog").close(); await activateWorkspace(joinedId,false);
+      if (invite) workspaceDialog("invite",invite); else toast("Workspace ready");
+    } catch(error) { toast(error.message || "Could not update workspace."); }
+    finally { button.disabled=false; }
+    return;
+  }
   if (["research-doc-form","project-paper-search","project-paper-form"].includes(form.id)) {
     event.preventDefault();
     const button=form.querySelector("button[type=submit]");
@@ -618,20 +967,23 @@ document.addEventListener("change",async event=>{
   finally { event.target.value=""; }
 });
 window.addEventListener("hashchange",()=>{ render(); window.scrollTo(0,0); });
-render();
 (async()=>{
   try {
     database=await Promise.race([openStore(), new Promise((_, reject) =>
       setTimeout(()=>reject(new Error("Browser storage is unavailable.")), 5000))]);
-    const saved=await readStore();
-    if (saved) {
-      state.projects=saved.projects || []; state.reports=saved.reports || []; state.academic=saved.academic || [];
+    const local=await readStore("state");
+    if (local) {
+      applyState(local);
       let repaired=false;
       for (const project of state.projects) {
         if (typeof project.id!=="string" || !project.id.trim()) { project.id=uid(); repaired=true; }
       }
-      if (repaired) await persist();
+      if (repaired) await writeStore("state",stateSnapshot());
     }
-  } catch { toast("Browser storage is unavailable. Changes may not be saved."); }
-  render();
+    await initializeAccount();
+  } catch(error) {
+    accountReady=true; currentUser=null; workspaces=[]; activeWorkspace=null; accountGuestMode=!accountConfigured;
+    updateAccountHeader(); render();
+    toast(error.message || "Browser storage is unavailable. Changes may not be saved.");
+  }
 })();

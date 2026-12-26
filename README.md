@@ -18,16 +18,19 @@ The older `app.main:app` entrypoint also serves the current workspace. The older
 
 ## Use the workspace
 
-1. Open **Workspace** and select **New project**. Choose **Research project** and enter a title and research question.
-2. Open the project. Upload multiple text based PDFs, TXT or Markdown files, and add individual findings such as a result, limitation or method detail. Every item marked **Included** is analyzed together.
-3. In **Research papers**, search a topic in Crossref and OpenAlex, or enter papers yourself. Add abstracts and, when available, full paper text for deeper comparison.
-4. Select **Search, compare and write AI report**. The app extracts a research profile, searches public scholarly indexes, compares the papers and asks the browser AI to write a cited synthesis.
-5. Read the **AI synthesis**, **Related papers**, **Method comparison** and **Gaps & scope** sections. The overview has similarity and method coverage charts. Export the report as PDF or Markdown.
-6. Workspace cards show document and paper counts. Use **Delete** to remove a project and its saved reports from this browser.
+1. With account sync configured, create an account or sign in. A personal workspace is created automatically. Use the profile menu to switch spaces, create another personal or group workspace, join by invite code or copy a group invite. All group members can edit the shared research. Choose **Continue in this browser without an account** for local-only use.
+2. Open **Workspace** and select **New project**. Choose **Research project** and enter a title and research question.
+3. Open the project. Upload multiple text based PDFs, TXT or Markdown files, and add individual findings such as a result, limitation or method detail. Every item marked **Included** is analyzed together.
+4. In **Research papers**, search a topic in Crossref and OpenAlex, or enter papers yourself. Add abstracts and, when available, full paper text for deeper comparison.
+5. Select **Search, compare and write AI report**. The app extracts a research profile, searches public scholarly indexes, compares the papers and asks the browser AI to write a cited synthesis.
+6. Read the **AI synthesis**, **Related papers**, **Method comparison** and **Gaps & scope** sections. The overview has similarity and method coverage charts. Export the report as PDF or Markdown.
+7. Workspace cards show document and paper counts. Use **Delete** to remove a project and its saved reports from the current workspace. In a shared workspace, this affects every member.
 
 For market analysis, choose **Market analysis** when creating the project. Add company names, source documents, public abstracts and optional CSV series, then run the market analysis. **Model insights** shows the signal classifier's evaluation.
 
-Projects, extracted source text and reports are saved in the current browser using IndexedDB. They do not sync between devices or users. Use **Workspace → Export workspace** to back up the data and **Import workspace** to restore it. Clearing browser data can remove the workspace. Analysis requests send the selected source text to the application server.
+With accounts configured, each account gets a personal workspace. A member can create a shared workspace and give its invite code to other account holders. Everyone in a shared workspace can view and edit the same projects, research documents, papers and reports; there are no role levels. Select workspaces, create one, join by invite code, share an invite or sign out from the profile menu. Shared changes sync while the workspace is open.
+
+Workspace data is stored in Supabase Postgres and protected by row-level security. The browser also keeps a local cache in IndexedDB. If account sync is not configured, the public homepage still works and **Continue in this browser** opens the existing local-only workflow. Local-only data stays in that browser; export a backup before clearing browser storage.
 
 ## Browser AI and evidence
 
@@ -45,15 +48,26 @@ The academic coordinator runs a research profile component, a literature search 
 
 ## Deploy to Vercel
 
-1. Push the project folder to a Git repository.
-2. In Vercel, select **Add New → Project** and import the repository.
-3. Select the FastAPI framework preset if prompted. Use the repository root and the default build settings. The `pyproject.toml` entrypoint points to `app.web:app`.
-4. Select **Deploy**. Open the deployment URL shown by Vercel.
-5. Check the Home page, **Explore example**, a report export and **Model insights** on the deployed URL. AI report generation needs WebGPU support in each visitor's browser and an internet connection for the first model download.
+1. Create a free Supabase project. In its **SQL Editor**, run the full contents of [`supabase/schema.sql`](supabase/schema.sql). This creates account workspace tables, membership checks, shared invite codes and revision-safe saves.
+2. In Supabase **Project Settings → API Keys**, copy the **Project URL** and **publishable** key. The app needs only these browser-safe values; never put a secret or `service_role` key in the browser or Vercel variables. The legacy public `anon` key is also accepted.
+3. For local development in PowerShell, set the values in the terminal you use to start Uvicorn:
 
-The application requires no paid model API or database credentials. Vercel hosting and function usage are subject to the limits and pricing of your chosen plan. The default function request limit is 4.5 MB. The UI limits document uploads to 2.8 MB, academic projects to 12 research documents and 12 papers, market projects to 12 sources and two series, and one academic request to 3.8 MB. Larger workspaces can be backed up in the browser and reduced before analysis.
+   ```powershell
+   $env:SUPABASE_URL = "https://your-project.supabase.co"
+   $env:SUPABASE_PUBLISHABLE_KEY = "sb_publishable_your-public-key"
+   .\.venv\Scripts\python.exe -m uvicorn app.web:app --reload
+   ```
 
-Vercel runs the API as a Python function. The application sends analysis results back to the browser and does not depend on a persistent server filesystem. Browser-only workspaces have no account sync or shared report URLs. PDF and Markdown exports can be shared with others.
+   `.env.example` is a template only. The app reads these variables from the process environment; it does not load `.env` automatically.
+4. In Supabase **Authentication → URL Configuration**, set the Site URL to your Vercel URL and add `http://127.0.0.1:8000` to the allowed redirect URLs for local sign-up confirmation.
+5. Push the project folder to a Git repository. In Vercel, select **Add New → Project** and import it. Select the FastAPI framework preset if prompted, use the repository root and default build settings; `pyproject.toml` points to `app.web:app`.
+6. Before deploying, add `SUPABASE_URL` and `SUPABASE_PUBLISHABLE_KEY` under **Project → Settings → Environment Variables** in Vercel. Select Production and Preview as needed, save, then redeploy so the functions receive them.
+7. Open the deployment URL, create an account, confirm the email if Supabase requests it, then sign in. Check that a personal workspace appears. Create a group workspace, copy its invite code from the profile menu and join it from a second account to check collaboration.
+8. Also check the example study, a report export and **Model insights**. AI report generation needs WebGPU support in each visitor's browser and an internet connection for the first model download.
+
+The model and Supabase free tiers do not require a paid model API; Supabase's current limits and account rules still apply. Vercel hosting and function usage are subject to the limits and pricing of your chosen plan. The default function request limit is 4.5 MB. The UI limits document uploads to 2.8 MB, academic projects to 12 research documents and 12 papers, market projects to 12 sources and two series, and one academic request to 3.8 MB. Larger workspaces can be backed up and reduced before analysis.
+
+Vercel runs the API as a Python function. Research data lives in Supabase rather than the function filesystem, so it persists across visitors and deployments. Browser-only guest workspaces remain local. PDF and Markdown exports can be shared with others.
 
 The optimized browser AI loader is committed in `app/product/ai-engine.js`, so the Vercel deployment does not need a Node build step. To rebuild it after changing the WebLLM loader, run `npm --prefix app/browser-ai install` and `npm --prefix app/browser-ai run build`.
 
@@ -85,7 +99,8 @@ Then choose **Workspace → Import workspace** and select that JSON file. The or
 
 | Area | Implementation |
 | --- | --- |
-| Interface | HTML, CSS, JavaScript, SVG, IndexedDB |
+| Interface | HTML, CSS, JavaScript, SVG, IndexedDB local cache |
+| Authentication and sync | Supabase Auth, PostgreSQL, Row Level Security, workspace RPCs |
 | API | Python, FastAPI, Pydantic, Uvicorn |
 | Text retrieval | TF-IDF and cosine similarity |
 | Academic review | Section-aware extraction, scholarly search, abstract comparison and TF-IDF ranking |

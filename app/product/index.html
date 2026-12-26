@@ -17,6 +17,7 @@
   <script src="/assets/academic.js" defer></script>
   <script src="/assets/academic-report.js" defer></script>
   <script src="/assets/ai-synthesis.js" defer></script>
+  <script src="/assets/account.js" defer></script>
   <script src="/assets/app.js" defer></script>
 </head>
 <body>
@@ -39,6 +40,20 @@
           <svg class="icon" viewBox="0 0 24 24" aria-hidden="true"><path d="M4 7h16M4 12h16M4 17h16"/></svg><span>Menu</span>
         </button>
         <button id="theme-toggle" class="icon-button" aria-label="Switch color theme" title="Switch color theme"></button>
+        <div id="account-actions" class="account-actions">
+          <div class="account-auth-links">
+            <a class="button secondary account-signin" href="#auth/signin">Sign in</a>
+            <a class="button primary account-signup" href="#auth/signup">Create account</a>
+          </div>
+          <div id="profile-switcher" class="profile-switcher" hidden>
+            <button id="profile-button" class="profile-button" type="button" aria-haspopup="true" aria-expanded="false">
+              <span id="profile-initial" class="profile-initial" aria-hidden="true">R</span>
+              <span id="profile-label">Profile</span>
+              <span aria-hidden="true">⌄</span>
+            </button>
+            <div id="profile-menu" class="profile-menu" hidden></div>
+          </div>
+        </div>
       </div>
     </div>
   </header>
@@ -69,10 +84,13 @@
     <form id="delete-project-form">
       <div class="eyebrow">Delete project</div><h2>Remove this project?</h2>
       <p id="delete-project-copy" class="subtle"></p>
-      <p class="subtle">Its documents, saved papers and reports will also be removed from this browser.</p>
+      <p class="subtle">Its documents, saved papers and reports will also be removed from this workspace.</p>
       <div class="dialog-actions"><button type="button" class="button secondary" data-action="close-delete">Keep project</button>
         <button type="submit" class="button danger">Delete project</button></div>
     </form>
+  </dialog>
+  <dialog id="workspace-dialog">
+    <div id="workspace-dialog-content"></div>
   </dialog>
   <div id="toast" class="toast" role="status" aria-live="polite"></div>
 </body>

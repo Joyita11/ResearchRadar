@@ -1,6 +1,7 @@
 """Stateless application for the public research workspace."""
 from functools import lru_cache
 import json
+import os
 from pathlib import Path
 from time import perf_counter
 from types import SimpleNamespace
@@ -75,6 +76,15 @@ def home():
 @app.get("/api/health")
 def health():
     return {"status": "ok", "version": app.version}
+
+
+@app.get("/api/config")
+def public_config():
+    """Expose only the public Supabase client configuration to the browser."""
+    return {
+        "supabase_url": os.environ.get("SUPABASE_URL", "").rstrip("/"),
+        "supabase_public_key": os.environ.get("SUPABASE_PUBLISHABLE_KEY") or os.environ.get("SUPABASE_ANON_KEY", ""),
+    }
 
 
 @app.post("/api/extract")
