@@ -32,10 +32,16 @@ async function researchCompletion(engine,task,evidence,maxTokens) {
     {role:"user",content:task+"\nEvidence JSON:\n"+JSON.stringify(evidence)}
   ];
   for (let attempt=0;attempt<2;attempt++) {
-    const response=await engine.chat.completions.create({messages,temperature:0.2,max_tokens:maxTokens,
-      response_format:{type:"json_object"}});
-    try { return JSON.parse(response.choices[0].message.content); }
-    catch { messages[1].content+="\nReturn a valid JSON object with the requested fields."; }
+    const response=await engine.chat.completions.create({messages,temperature:0.2,max_tokens:maxTokens});
+    const content=String(response.choices[0].message.content || "").trim();
+    try { return JSON.parse(content); }
+    catch {
+      const first=content.indexOf("{"), last=content.lastIndexOf("}");
+      if (first>=0 && last>first) {
+        try { return JSON.parse(content.slice(first,last+1)); } catch {}
+      }
+      messages[1].content+="\nReturn a valid JSON object with the requested fields.";
+    }
   }
   throw new Error("The model returned an unreadable response. Try generating again.");
 }
