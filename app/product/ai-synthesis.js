@@ -73,6 +73,19 @@ async function loadResearchEngine(progress) {
   const {CreateMLCEngine,prebuiltAppConfig}=await import("./ai-engine.js");
   if (!prebuiltAppConfig.model_list.some(m=>m.model_id===RESEARCH_MODEL))
     throw new Error("The selected browser model is unavailable.");
-  researchEngine=await CreateMLCEngine(RESEARCH_MODEL,{initProgressCallback:p=>progress(p.text || "Loading browser model…")});
-  return researchEngine;
+  // Cache API Cache.add can fail on large cross-origin Hugging Face downloads in
+  // some browsers/networks. IndexedDB is WebLLM's supported alternate backend.
+  const appConfig={...prebuiltAppConfig,cacheBackend:"indexeddb"};
+  try {
+    researchEngine=await CreateMLCEngine(RESEARCH_MODEL,{appConfig,
+      initProgressCallback:p=>progress(p.text || "Loading browser model…")});
+    return researchEngine;
+  } catch (error) {
+    researchEngine=null;
+    const detail=String(error?.message || error);
+    if (/cache\.add|network|fetch/i.test(detail)) {
+      throw new Error("The browser could not download the AI model files from Hugging Face. Check your connection or try another network, then retry. You can create an evidence report without AI while the model download is unavailable.");
+    }
+    throw error;
+  }
 }

@@ -56,7 +56,7 @@ function projectAcademicPanel(project) {
       <p class="subtle">Add several research documents, findings and papers. Every document marked Included is reviewed together.</p>
       <button class="button primary research-generate" data-action="analyze" data-id="${esc(project.id)}">${icon("spark")} Search, compare and write AI report</button>
       <button class="button secondary" data-action="analyze-evidence" data-id="${esc(project.id)}">Create evidence report without AI</button>
-      <p class="ai-model-note">Free generative AI · First use downloads the model and needs WebGPU in Chrome or Edge. Source text is sent to this app for document comparison; AI writing runs in your browser.</p>
+      <p class="ai-model-note">Free generative AI · First use downloads about 880 MB and needs WebGPU in Chrome or Edge. The browser saves the model for later reports. Source text is sent to this app for document comparison; AI writing runs in your browser.</p>
     </section>
     <div class="project-hub-grid">
       <section class="panel resource-panel"><div class="resource-heading"><div><div class="eyebrow">01 · Your evidence</div><h2>Research documents</h2>
