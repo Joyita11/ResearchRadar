@@ -13,6 +13,7 @@ from pydantic import BaseModel, Field
 from .documents import extract_text
 from .academic import router as academic_router
 from .ml.agents import EvidenceRetrievalAgent, ReportAgent, SignalClassificationAgent, TopicDiscoveryAgent
+from .ml.demo_data import EV_ORDERS_CSV, VERIFICATION_DEMO
 from .ml.forecast import ForecastAgent, parse_series
 from .ml.train import get_model
 from .ml.verification import VerificationAgent, attach_audit
@@ -135,7 +136,14 @@ def run_analysis(request: AnalysisRequest):
 
 @lru_cache(maxsize=1)
 def example():
-    data = json.loads((DATA / "verification_demo.json").read_text(encoding="utf-8"))
+    try:
+        data = json.loads((DATA / "verification_demo.json").read_text(encoding="utf-8"))
+    except FileNotFoundError:
+        data = VERIFICATION_DEMO
+    try:
+        series_csv = (DATA / "ev_orders_demo.csv").read_text(encoding="utf-8")
+    except FileNotFoundError:
+        series_csv = EV_ORDERS_CSV
     payload = {
         "project": {"name": "Electric vehicle market", "question": "How do Indian electric vehicle dealer panel market share and competitive risks compare in 2026?",
                     "market": "Electric vehicles", "region": "India", "time_range": "2025–2026"},
@@ -143,7 +151,7 @@ def example():
         "sources": [{"name": row["name"], "text": row["text"], "reference": f"example:{i+1}"}
                     for i, row in enumerate(data["documents"])],
         "series": [{"name": "EV order index", "unit": "index points",
-                    "csv_text": (DATA / "ev_orders_demo.csv").read_text(encoding="utf-8")}],
+                    "csv_text": series_csv}],
     }
     return {"input": payload, "report": analyze(AnalysisRequest(**payload))}
 

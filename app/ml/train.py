@@ -3,6 +3,7 @@ import argparse
 import csv
 from functools import lru_cache
 import hashlib
+from io import StringIO
 import json
 import os
 from pathlib import Path
@@ -17,6 +18,8 @@ from sklearn.metrics import accuracy_score, confusion_matrix, precision_recall_f
 from sklearn.model_selection import StratifiedKFold, cross_val_score, train_test_split
 from sklearn.pipeline import Pipeline
 from threadpoolctl import threadpool_limits
+
+from .demo_data import SIGNAL_TRAINING_TSV
 
 DEFAULT_DATA = Path(__file__).parent / "data" / "signal_training.tsv"
 LABELS = ("competition", "demand", "innovation", "regulation", "risk")
@@ -35,8 +38,7 @@ def classifier():
 
 
 def read_dataset(path: Path):
-    with path.open(encoding="utf-8", newline="") as stream:
-        rows = list(csv.DictReader(stream, delimiter="\t"))
+    rows = list(csv.DictReader(StringIO(dataset_text(path)), delimiter="\t"))
     texts = [row["text"].strip() for row in rows]
     labels = [row["label"].strip() for row in rows]
     if not all(texts) or set(labels) != set(LABELS):
@@ -46,6 +48,14 @@ def read_dataset(path: Path):
     if min(labels.count(label) for label in LABELS) < 7:
         raise ValueError("Provide at least seven examples per label.")
     return texts, labels
+
+
+def dataset_text(path: Path):
+    if path.is_file():
+        return path.read_text(encoding="utf-8")
+    if path.resolve() == DEFAULT_DATA.resolve():
+        return SIGNAL_TRAINING_TSV
+    raise FileNotFoundError(path)
 
 
 @lru_cache(maxsize=2)
@@ -78,7 +88,7 @@ def train_model(dataset_path: str):
         "model": "Word and character TF-IDF + class-balanced logistic regression",
         "dataset": path.name,
         "dataset_description": f"{len(texts)} constructed teaching sentences across five market-signal labels; not live market data.",
-        "dataset_sha256": hashlib.sha256(path.read_bytes()).hexdigest(),
+        "dataset_sha256": hashlib.sha256(dataset_text(path).encode("utf-8")).hexdigest(),
         "sklearn_version": sklearn.__version__,
         "examples": len(texts), "train_examples": len(train_x), "test_examples": len(test_x),
         "seed": SEED, "labels": list(LABELS),
