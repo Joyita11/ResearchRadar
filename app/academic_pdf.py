@@ -170,7 +170,8 @@ def render_academic_pdf(report):
             add("Paper-by-paper AI comparison", sub)
             for row in ai["comparisons"]:
                 if isinstance(row, dict) and isinstance(row.get("text"), str):
-                    add(f"[{row.get('paper_id', 'Paper')}] {row['text']}")
+                    label = " (extracted evidence)" if row.get("basis") == "evidence" else ""
+                    add(f"[{row.get('paper_id', 'Paper')}]{label} {row['text']}")
     add("Search record and limitations", heading)
     for query in report["queries"]:
         add("Search · " + query, small)

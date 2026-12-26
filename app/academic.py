@@ -588,7 +588,8 @@ def report_lines(report):
             lines.extend(["", "Paper-by-paper AI comparison"])
             for item in ai["comparisons"]:
                 if isinstance(item, dict) and isinstance(item.get("text"), str):
-                    lines.append(f"- [{item.get('paper_id', 'Paper')}] {item['text']}")
+                    label = " (extracted evidence)" if item.get("basis") == "evidence" else ""
+                    lines.append(f"- [{item.get('paper_id', 'Paper')}]{label} {item['text']}")
     lines.extend(["", "Future scope", *[f"- {s}" for s in report["future_scope"]], "", "Methods and limitations",
                   *[f"- {s}" for s in report["method_notes"]], *[f"- {s}" for s in report["warnings"]]])
     return lines

@@ -62,10 +62,11 @@ function reviewAISynthesis(r) {
   const comparisons=(ai.comparisons || []).map(row=>{
     const paper=r.papers.find(p=>p.id===row.paper_id);
     return paper ? `<article class="ai-comparison"><div class="eyebrow">${esc(paper.id)} · ${esc(paper.title)}</div>
+      ${row.basis ? `<span class="tag">${row.basis==="ai" ? "AI comparison" : "Extracted evidence"}</span>` : ""}
       <p>${esc(row.text)}</p><div class="tags">${(row.citations || []).map(citation).join("")}</div></article>` : "";
   }).join("");
   return `<section class="panel ai-report-panel"><div class="ai-report-head"><div><div class="eyebrow">Generated research report</div>
-    <h2>Evidence based synthesis</h2><p class="subtle">Generated ${date(ai.generated_at)} · ${esc(ai.model)} · ${ai.compared_count} paper comparisons</p></div>
+    <h2>Evidence based synthesis</h2><p class="subtle">Generated ${date(ai.generated_at)} · ${esc(ai.model)} · ${ai.compared_count} AI comparisons</p></div>
     <span class="ai-badge">✦ AI generated</span></div>
     <p class="ai-caveat">The model can make mistakes. Citations point to supplied document passages or listed papers; verify every conclusion against the sources.</p>
     <div class="review-grid ai-chart-grid"><section class="panel">${relevanceChart(r.papers)}</section>
