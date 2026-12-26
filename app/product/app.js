@@ -26,7 +26,7 @@ function sourceLink(value) {
   } catch { return ""; }
 }
 const state = {projects:[], reports:[], academic:[]};
-let database, toastTimer, busy = false;
+let database, openingDatabase, toastTimer, busy = false;
 let accountReady=false, accountConfigured=false, currentUser=null;
 let workspaces=[], activeWorkspace=null, remoteRevision=0, syncBusy=false, syncConflict=false;
 let localDirty=false, accountSwitching=false, syncPollBusy=false, cloudPollTimer;
@@ -39,39 +39,55 @@ function toast(message) {
   toastTimer = setTimeout(() => el.classList.remove("show"), 3500);
 }
 function openStore() {
-  return new Promise((resolve, reject) => {
+  if (database) return Promise.resolve(database);
+  if (openingDatabase) return openingDatabase;
+  openingDatabase=new Promise((resolve, reject) => {
     const request = indexedDB.open("marketlab-workspace", 1);
     request.onupgradeneeded = () => request.result.createObjectStore("workspace");
-    request.onsuccess = () => resolve(request.result);
+    request.onsuccess = () => {
+      const connection=request.result;
+      const forget=()=>{ if (database===connection) database=null; };
+      connection.onclose=forget;
+      connection.onversionchange=()=>{ connection.close(); forget(); };
+      database=connection; resolve(connection);
+    };
     request.onerror = () => reject(request.error);
     request.onblocked = () => reject(new Error("Close other ResearchRadar tabs and try again."));
   });
+  return openingDatabase.finally(()=>{ openingDatabase=null; });
+}
+async function storeOperation(mode,operation) {
+  for (let attempt=0;attempt<2;attempt++) {
+    const connection=await openStore();
+    try { return await operation(connection.transaction("workspace",mode)); }
+    catch(error) {
+      if (attempt || error?.name!=="InvalidStateError") throw error;
+      if (database===connection) database=null;
+      connection.close();
+    }
+  }
 }
 function readStore(key="state") {
-  return new Promise((resolve, reject) => {
-    const request = database.transaction("workspace").objectStore("workspace").get(key);
+  return storeOperation("readonly",transaction=>new Promise((resolve, reject) => {
+    const request = transaction.objectStore("workspace").get(key);
     request.onsuccess = () => resolve(request.result);
     request.onerror = () => reject(request.error);
-  });
+  }));
 }
 function writeStore(key, value) {
-  return new Promise((resolve, reject) => {
-    if (!database) { reject(new Error("Browser storage is unavailable.")); return; }
-    const transaction = database.transaction("workspace", "readwrite");
+  return storeOperation("readwrite",transaction=>new Promise((resolve, reject) => {
     transaction.objectStore("workspace").put(value, key);
     transaction.oncomplete = resolve;
     transaction.onerror = () => reject(transaction.error);
     transaction.onabort = () => reject(transaction.error || new Error("Could not save workspace."));
-  });
+  }));
 }
 function deleteStore(key) {
-  return new Promise((resolve, reject) => {
-    if (!database) { reject(new Error("Browser storage is unavailable.")); return; }
-    const transaction=database.transaction("workspace","readwrite");
+  return storeOperation("readwrite",transaction=>new Promise((resolve, reject) => {
     transaction.objectStore("workspace").delete(key);
     transaction.oncomplete=resolve;
     transaction.onerror=()=>reject(transaction.error);
-  });
+  }));
 }
 function stateSnapshot() {
   return {projects:state.projects,reports:state.reports,academic:state.academic};
@@ -85,18 +101,20 @@ async function save() {
   const snapshot=stateSnapshot();
   const key=activeWorkspace ? `workspace:${activeWorkspace.id}` : "state";
   localDirty=true;
-  await writeStore(key,snapshot);
+  let localSaved=false;
+  try { await writeStore(key,snapshot); localSaved=true; }
+  catch(error) { if (!currentUser || !activeWorkspace) throw error; }
   if (currentUser && activeWorkspace) {
     const pendingKey=`pending:${activeWorkspace.id}`;
-    await writeStore(pendingKey,snapshot);
-    if (syncConflict) return;
+    if (localSaved) { try { await writeStore(pendingKey,snapshot); } catch { localSaved=false; } }
+    if (syncConflict) throw new Error("Resolve the shared workspace conflict before saving.");
     syncBusy=true;
     try {
       remoteRevision=Number(await ResearchRadarAccount.saveWorkspace(activeWorkspace.id,snapshot,remoteRevision));
-      await deleteStore(pendingKey);
+      if (localSaved) { try { await deleteStore(pendingKey); } catch {} }
       localDirty=false;
     } catch (error) {
-      syncConflict=true;
+      syncConflict=localSaved;
       throw error;
     } finally { syncBusy=false; }
   } else localDirty=false;
