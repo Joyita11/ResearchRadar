@@ -29,7 +29,7 @@ const state = {projects:[], reports:[], academic:[]};
 let database, toastTimer, busy = false;
 let accountReady=false, accountConfigured=false, currentUser=null;
 let workspaces=[], activeWorkspace=null, remoteRevision=0, syncBusy=false, syncConflict=false;
-let localDirty=false, accountGuestMode=false, accountSwitching=false, syncPollBusy=false, cloudPollTimer;
+let localDirty=false, accountSwitching=false, syncPollBusy=false, cloudPollTimer;
 
 function toast(message) {
   const el = $("#toast");
@@ -413,13 +413,14 @@ async function modelView() {
   } catch (error) { if (location.hash === "#models") main.innerHTML = empty("Evaluation unavailable",error.message,"layers"); }
 }
 function landingPage() {
+  const heroActions=currentUser
+    ? `<a class="button primary" href="#dashboard">Open your workspace ${icon("arrow")}</a><a class="button secondary" href="#workspace">Manage projects</a>`
+    : `<a class="button primary" href="#auth/signup">Create an account ${icon("arrow")}</a><a class="button secondary" href="#auth/signin">Sign in</a>`;
   return `<div class="landing-hero">
-    <div class="landing-copy"><div class="eyebrow">Research, together</div>
-      <h1>Good research moves the whole team forward.</h1>
-      <p>Bring papers, findings and market evidence into one clear workspace. Work on your own or invite your research group to build the picture together.</p>
-      <div class="actions"><a class="button primary" href="#auth/signup">Create your free account ${icon("arrow")}</a>
-        <a class="button secondary" href="#auth/signin">Sign in</a></div>
-      <a class="landing-guest" href="#workspace" data-guest="true">Continue in this browser without an account →</a>
+    <div class="landing-copy"><div class="eyebrow">Research, made actionable</div>
+      <h1>From scattered sources to clear research.</h1>
+      <p>Bring documents and papers together, compare what they say, and turn the evidence into a report. Work privately or collaborate in a shared research group.</p>
+      <div class="actions">${heroActions}</div>
     </div>${heroArt()}
   </div>
   <section class="landing-proof"><div><span>01</span><b>Keep your work in one place</b><p>Save documents, papers, comparisons and reports in a personal workspace.</p></div>
@@ -430,7 +431,7 @@ function landingPage() {
     <div class="landing-steps"><div><i>1</i><span><b>Create or join a workspace</b><small>Start personal, or use an invite from your group.</small></span></div>
       <div><i>2</i><span><b>Add documents and papers</b><small>Upload findings and search public research.</small></span></div>
       <div><i>3</i><span><b>Review the comparisons</b><small>Explore evidence, gaps, charts and report exports.</small></span></div></div></section>
-  <footer class="landing-footer"><span>ResearchRadar</span><span>Clearer research, shared progress.</span><a href="#auth/signup">Get started →</a></footer>`;
+  <footer class="landing-footer"><span>ResearchRadar</span><span>Clearer research, shared progress.</span><a href="${currentUser ? "#dashboard" : "#auth/signup"}">${currentUser ? "Open workspace" : "Get started"} →</a></footer>`;
 }
 function authPage(mode) {
   const signup=mode==="signup";
@@ -447,8 +448,7 @@ function authPage(mode) {
         ${signup ? `<label>Confirm password<input type="password" name="confirm" autocomplete="new-password" required minlength="8" maxlength="128"></label>` : ""}
         <button class="button primary auth-submit" type="submit">${signup ? "Create account" : "Sign in"}</button>
         <p id="auth-message" class="auth-message" role="status" aria-live="polite"></p>
-      </form>` : `<div class="setup-notice"><b>Account sync needs setup.</b><p>The app owner needs to connect the free Supabase database first. You can still use the browser-only workspace.</p>
-        <a class="button secondary" href="#workspace" data-guest="true">Continue in this browser</a></div>`}
+      </form>` : `<div class="setup-notice"><b>Accounts are not connected yet.</b><p>The site owner needs to finish connecting the account database before sign-in and account creation can work. Please try again later.</p></div>`}
       <p class="auth-switch">${signup ? `Already have an account? <a href="#auth/signin">Sign in</a>` : `New to ResearchRadar? <a href="#auth/signup">Create an account</a>`}</p>
       <a class="auth-back" href="#home">← Back to home</a></section></div>`;
 }
@@ -457,6 +457,8 @@ function updateAccountHeader() {
   if (!links || !profile) return;
   links.hidden=!!currentUser;
   profile.hidden=!currentUser;
+  $("#main-nav").hidden=!currentUser;
+  $("#menu-toggle").hidden=!currentUser;
   if (!currentUser) return;
   const email=currentUser.email || "Researcher", label=currentUser.user_metadata?.full_name || email.split("@")[0];
   $("#profile-label").textContent=label;
@@ -519,7 +521,6 @@ async function activateWorkspace(workspaceId, announce=true) {
     else applyState(result.data || {});
     await writeStore(`workspace:${selected.id}`,stateSnapshot());
     try { localStorage.setItem(`researchradar-active-${currentUser.id}`, selected.id); } catch {}
-    accountGuestMode=false;
     updateAccountHeader(); render();
     if (announce) toast(pending ? `Opened ${selected.name}; a local draft needs attention` : `Opened ${selected.name}`);
   } catch(error) { toast(error.message || "Could not open this workspace."); render(); }
@@ -531,12 +532,10 @@ async function initializeAccount() {
   accountConfigured=result.configured;
   currentUser=result.user;
   if (!accountConfigured) {
-    accountGuestMode=false;
     const saved=await readStore("state"); if (saved) applyState(saved);
     accountReady=true; updateAccountHeader(); render(); return;
   }
   if (!currentUser) {
-    accountGuestMode=false;
     accountReady=true; updateAccountHeader(); render(); return;
   }
   workspaces=await ResearchRadarAccount.listWorkspaces();
@@ -566,10 +565,11 @@ async function initializeAccount() {
     else applyState(loaded.data || {});
     await writeStore(`workspace:${target.id}`,stateSnapshot());
   } else activeWorkspace=target;
-  accountGuestMode=false; accountReady=true;
+  accountReady=true;
   if (!syncConflict) localDirty=false;
   updateAccountHeader();
-  if (!location.hash || location.hash==="#home" || location.hash.startsWith("#auth/")) location.hash="#home";
+  if (location.hash.startsWith("#auth/")) location.hash="#dashboard";
+  else if (!location.hash) location.hash="#home";
   render();
   clearInterval(cloudPollTimer);
   cloudPollTimer=setInterval(syncWorkspace,7000);
@@ -589,13 +589,6 @@ async function syncWorkspace() {
     }
   } catch { /* Keep the current workspace usable if a brief network request fails. */ }
   finally { syncPollBusy=false; }
-}
-function startLocalGuest() {
-  accountGuestMode=true;
-  if (accountConfigured && !currentUser) {
-    readStore("state").then(saved=>{ if (saved) applyState(saved); render(); }).catch(()=>{});
-  }
-  location.hash="#workspace";
 }
 async function handleAccountAction(action, id, button) {
   if (action==="close-dialog") { $("#workspace-dialog").close(); return; }
@@ -648,17 +641,17 @@ async function handleAccountAction(action, id, button) {
   }
   if (action==="signout") {
     try { await ResearchRadarAccount.signOut(); } catch(error) { toast(error.message); }
-    currentUser=null; workspaces=[]; activeWorkspace=null; accountGuestMode=false; remoteRevision=0; syncConflict=false; localDirty=false;
+    currentUser=null; workspaces=[]; activeWorkspace=null; remoteRevision=0; syncConflict=false; localDirty=false;
     const saved=await readStore("state"); applyState(saved || {}); updateAccountHeader(); location.hash="#home"; render(); return;
   }
 }
 function render() {
   const hash = location.hash.slice(1) || "home";
   const [requestedView,id] = hash.split("/");
-  const view = requestedView === "overview" ? "home" : requestedView;
+  const view = requestedView === "overview" ? "dashboard" : requestedView;
   if (!accountReady) { $("#main").innerHTML='<div class="loading">Preparing your research workspace…</div>'; return; }
-  if (currentUser && view==="auth") { location.hash="#home"; return; }
-  if (accountConfigured && !currentUser && !accountGuestMode && view!=="home" && view!=="auth") {
+  if (currentUser && view==="auth") { location.hash="#dashboard"; return; }
+  if (!currentUser && view!=="home" && view!=="auth") {
     location.hash="#auth/signin"; return;
   }
   const nav = view === "project" ? "workspace" : view === "report" ? "reports" : view === "academic-report" ? "academic" : view;
@@ -669,9 +662,9 @@ function render() {
   const main = $("#main");
   updateAccountHeader();
   if (view==="auth") { main.innerHTML=`<div class="enter">${authPage(id==="signup" ? "signup" : "signin")}</div>`; return; }
-  if (view==="home" && !currentUser && !accountGuestMode) { main.innerHTML=`<div class="enter">${landingPage()}</div>`; return; }
+  if (view==="home") { main.innerHTML=`<div class="enter">${landingPage()}</div>`; return; }
   if (view === "models") { modelView(); return; }
-  main.innerHTML = `<div class="enter">${syncBanner()}${workspaceContext()}${view==="home" ? homePage() : view==="workspace" ? projectList() : view==="project" ? projectView(id) :
+  main.innerHTML = `<div class="enter">${syncBanner()}${workspaceContext()}${view==="dashboard" ? homePage() : view==="workspace" ? projectList() : view==="project" ? projectView(id) :
     view==="reports" ? reportsView() : view==="report" ? reportView(id) :
     view==="academic" ? academicPreview() : view==="academic-report" ? academicReport(id) : overview()}</div>`;
 }
@@ -785,8 +778,6 @@ async function runAction(button) {
   finally { busy=false; button.disabled=false; }
 }
 document.addEventListener("click", event => {
-  const guestLink=event.target.closest("[data-guest]");
-  if (guestLink) { event.preventDefault(); startLocalGuest(); return; }
   const accountButton=event.target.closest("[data-account-action]");
   if (accountButton) {
     event.preventDefault();
@@ -858,9 +849,9 @@ document.addEventListener("submit",async event=>{
           return;
         }
       } else await ResearchRadarAccount.signIn(values.email,values.password);
-      await initializeAccount(); location.hash="#home";
+      await initializeAccount(); location.hash="#dashboard";
     } catch(error) {
-      accountReady=true; currentUser=null; workspaces=[]; activeWorkspace=null; accountGuestMode=false;
+      accountReady=true; currentUser=null; workspaces=[]; activeWorkspace=null;
       try { await ResearchRadarAccount.signOut(); } catch {}
       updateAccountHeader(); render();
       const currentMessage=$("#auth-message");
@@ -982,7 +973,7 @@ window.addEventListener("hashchange",()=>{ render(); window.scrollTo(0,0); });
     }
     await initializeAccount();
   } catch(error) {
-    accountReady=true; currentUser=null; workspaces=[]; activeWorkspace=null; accountGuestMode=!accountConfigured;
+    accountReady=true; currentUser=null; workspaces=[]; activeWorkspace=null;
     updateAccountHeader(); render();
     toast(error.message || "Browser storage is unavailable. Changes may not be saved.");
   }
