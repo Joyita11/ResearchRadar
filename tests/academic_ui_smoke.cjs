@@ -17,11 +17,12 @@ const context = vm.createContext({
     documentElement:{dataset:{theme:"light"}}},
   window:{addEventListener(){}, scrollTo(){}},
   location:{hash:"#academic"},
-  indexedDB:{open(){const request={}; queueMicrotask(()=>request.onerror?.()); return request;}},
+  indexedDB:{open(){return {};}},
   setTimeout(){}, clearTimeout(){}, queueMicrotask, URL, Intl, TextEncoder
 });
 for (const file of ["app/product/academic.js", "app/product/academic-report.js", "app/product/app.js"])
   vm.runInContext(fs.readFileSync(file,"utf8"), context, {filename:file});
+vm.runInContext('accountReady=true; currentUser={email:"test@example.com"}; render();',context);
 assert.match(element("#main").innerHTML, /Research document/);
 vm.runInContext(`
   academicDraft.profile={objectives:[],methods:[],method_evidence:[],scope:[],contributions:[],queries:["traffic"]};
@@ -65,7 +66,8 @@ vm.runInContext(`
 `, context);
 assert.match(element("#main").innerHTML, /Research project/);
 assert.match(element("#main").innerHTML, /Upload multiple documents/);
-assert.match(element("#main").innerHTML, /Search, compare and write AI report/);
+assert.match(element("#main").innerHTML, /Open research desk/);
+assert.match(element("#main").innerHTML, /Search and compare evidence/);
 assert.match(element("#main").innerHTML, /Research papers/);
 vm.runInContext(`
   state.reports.push({id:"old1",projectId:"project1"});

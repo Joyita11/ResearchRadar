@@ -189,3 +189,38 @@ def render_academic_pdf(report):
 
     doc.build(story, onFirstPage=footer, onLaterPages=footer)
     return output.getvalue()
+
+
+def render_manuscript_pdf(manuscript):
+    """Render the author's saved draft and its reference list."""
+    _fonts()
+    output = BytesIO()
+    doc = SimpleDocTemplate(output, pagesize=A4, title=manuscript["title"],
+                            leftMargin=55, rightMargin=55, topMargin=50, bottomMargin=48)
+    body = ParagraphStyle("manuscript-body", fontName="MarketVera", fontSize=10,
+                          leading=16, textColor=INK, spaceAfter=9, splitLongWords=True)
+    heading = ParagraphStyle("manuscript-heading", parent=body, fontName="MarketVeraBold",
+                             fontSize=14, leading=20, spaceBefore=14, spaceAfter=8, keepWithNext=True)
+    title = ParagraphStyle("manuscript-title", parent=heading, fontSize=22, leading=28, spaceAfter=18)
+    story = [Paragraph(escape(manuscript["title"]), title)]
+    for section in manuscript["sections"]:
+        story.append(Paragraph(escape(section["title"]), heading))
+        for paragraph in section["text"].split("\n\n"):
+            lines = [line.strip() for line in paragraph.splitlines() if line.strip()]
+            if lines and lines[0].startswith("|"):
+                lines = [" · ".join(cell.strip() for cell in line.strip("|").split("|"))
+                         for line in lines if not all(c in "|-: " for c in line)]
+            if lines:
+                story.append(Paragraph("<br/>".join(escape(line) for line in lines), body))
+    story.append(Paragraph("References", heading))
+    for reference in manuscript["references"] or ["No references cited."]:
+        story.append(Paragraph(escape(reference), body))
+
+    def footer(canvas, document):
+        canvas.setFont("MarketVera", 8)
+        canvas.setFillColor(MUTED)
+        canvas.drawString(55, 26, "ResearchRadar manuscript")
+        canvas.drawRightString(A4[0] - 55, 26, str(document.page))
+
+    doc.build(story, onFirstPage=footer, onLaterPages=footer)
+    return output.getvalue()

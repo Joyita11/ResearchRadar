@@ -672,7 +672,7 @@ function render() {
   if (!currentUser && view!=="home" && view!=="auth") {
     location.hash="#auth/signin"; return;
   }
-  const nav = view === "project" ? "workspace" : view === "report" ? "reports" : view === "academic-report" ? "academic" : view;
+  const nav = ["project","research-desk"].includes(view) ? "workspace" : view === "report" ? "reports" : view === "academic-report" ? "academic" : view;
   document.querySelectorAll("[data-nav]").forEach(a => {
     a.classList.toggle("active",a.dataset.nav===nav);
     if (a.dataset.nav===nav) a.setAttribute("aria-current","page"); else a.removeAttribute("aria-current");
@@ -683,7 +683,7 @@ function render() {
   if (view==="home") { main.innerHTML=`<div class="enter">${landingPage()}</div>`; return; }
   if (view === "models") { modelView(); return; }
   main.innerHTML = `<div class="enter">${syncBanner()}${workspaceContext()}${view==="dashboard" ? homePage() : view==="workspace" ? projectList() : view==="project" ? projectView(id) :
-    view==="reports" ? reportsView() : view==="report" ? reportView(id) :
+    view==="research-desk" ? researchDeskView(id) : view==="reports" ? reportsView() : view==="report" ? reportView(id) :
     view==="academic" ? academicPreview() : view==="academic-report" ? academicReport(id) : overview()}</div>`;
 }
 function currentProject() {

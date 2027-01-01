@@ -21,10 +21,13 @@ The older `app.main:app` entrypoint also serves the current workspace. The older
 1. With account sync configured, create an account or sign in. A personal workspace is created automatically. Use the profile menu to switch spaces, create another personal or group workspace, join by invite code or copy a group invite. All group members can edit the shared research. Choose **Continue in this browser without an account** for local-only use.
 2. Open **Workspace** and select **New project**. Choose **Research project** and enter a title and research question.
 3. Open the project. Upload multiple text based PDFs, TXT or Markdown files, and add individual findings such as a result, limitation or method detail. Every item marked **Included** is analyzed together.
-4. In **Research papers**, search a topic in Crossref and OpenAlex, or enter papers yourself. Add abstracts and, when available, full paper text for deeper comparison.
-5. Select **Search, compare and write AI report**. The app extracts a research profile, searches public scholarly indexes, compares the papers and asks the browser AI to write a cited synthesis.
-6. Read the **AI synthesis**, **Related papers**, **Method comparison** and **Gaps & scope** sections. The overview has similarity and method coverage charts. Export the report as PDF or Markdown.
-7. Workspace cards show document and paper counts. Use **Delete** to remove a project and its saved reports from the current workspace. In a shared workspace, this affects every member.
+4. Select **Open research desk**. Search Crossref and OpenAlex, save papers to the library, or add known papers and their available full text. Search history is saved with the project.
+5. In **Novelty review**, add specific contributions or import them from the latest review. Inspect suggested passages, link evidence and record your assessment. Suggestions use shared words and require verification.
+6. In **Evaluation**, record the study protocol, baselines, metrics and measured results. In **Manuscript**, draft each section, insert reference keys, and export PDF or Markdown. The library also exports BibTeX and the review matrix exports Markdown.
+7. Select up to 12 saved papers and choose **Compare selected papers** for a fast evidence report without downloading a model or repeating a search. **Search and compare evidence** in project settings searches public indexes. Optional browser AI synthesis can take several minutes on first use.
+8. Review the report's **Related papers**, **Method comparison** and **Gaps & scope** sections. Use **Delete** on a project to remove it and its saved reports from the current workspace. In a shared workspace, this affects every member.
+
+The research desk saves with the project. Manuscript edits are saved automatically after a short pause, and the save button can be used explicitly. Other forms have their own save buttons. Review suggestions and draft outlines do not establish novelty or create experimental results. Full-text access, exhaustive prior-art searches, citation-style formatting and journal submission requirements still need independent verification.
 
 For market analysis, choose **Market analysis** when creating the project. Add company names, source documents, public abstracts and optional CSV series, then run the market analysis. **Model insights** shows the signal classifier's evaluation.
 
@@ -116,6 +119,15 @@ Then choose **Workspace → Import workspace** and select that JSON file. The or
 The market classifier and the generative research model are separate components. The classifier uses 250 constructed teaching examples and is scored on a stratified holdout plus cross-validation. Its score does not establish accuracy on independent market data. Claim checks require human confirmation of source quality, definitions and scope. The generative model runs on the user's GPU through WebGPU; users need a compatible browser and about 1.6 GB of available GPU memory.
 
 ## Test and develop
+
+The research desk has focused smoke and local browser checks. The browser check starts a temporary server on port 8765 and requires Node 22+ and Chrome.
+
+```bash
+node tests/research_desk_smoke.cjs
+node tests/research_desk_browser.cjs
+```
+
+Set `PYTHON_PATH` or `CHROME_PATH` if the executables are in different locations.
 
 ```bash
 ./.venv/Scripts/python.exe -m pip install -r requirements-dev.txt

@@ -39,6 +39,31 @@ PAPER = {
 
 
 class AcademicTests(unittest.TestCase):
+    def test_manuscript_pdf_export(self):
+        with TestClient(app) as client:
+            response = client.post("/api/academic/manuscript/pdf", json={
+                "title": "Study draft",
+                "sections": [{"title": "Methods", "text": "A held-out evaluation was used. [R1]"}],
+                "references": ["[R1] Author. 2024. Related study."],
+            })
+            self.assertEqual(response.status_code, 200)
+            text = " ".join(page.extract_text() or "" for page in PdfReader(BytesIO(response.content)).pages)
+            self.assertIn("Study draft", text)
+            self.assertIn("Related study", text)
+            self.assertEqual(client.post("/api/academic/manuscript/pdf", json={"title": ""}).status_code, 422)
+
+    def test_search_reuses_successful_results(self):
+        from app.academic import _cached_fetch, collect
+        _cached_fetch.cache_clear()
+        try:
+            with patch("app.academic._fetch", return_value=[PAPER]) as fetch:
+                first, _ = collect(["unique cache test", "unique cache test"])
+                second, _ = collect(["unique cache test"])
+                self.assertEqual(len(first), 2)
+                self.assertEqual(first, second)
+                self.assertEqual(fetch.call_count, 2)
+        finally:
+            _cached_fetch.cache_clear()
     def test_pdf_table_and_out_of_scope_are_not_findings(self):
         document = Document(title="Traffic study", text="""Table of contents
 Chapter 1 Introduction

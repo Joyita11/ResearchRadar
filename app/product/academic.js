@@ -54,9 +54,14 @@ function projectAcademicPanel(project) {
           value="${esc(project.academicQuestion ?? project.question.slice(0,500))}"></label>
       </div>
       <p class="subtle">Add several research documents, findings and papers. Every document marked Included is reviewed together.</p>
-      <button class="button primary research-generate" data-action="analyze" data-id="${esc(project.id)}">${icon("spark")} Search, compare and write AI report</button>
-      <button class="button secondary" data-action="analyze-evidence" data-id="${esc(project.id)}">Create evidence report without AI</button>
-      <p class="ai-model-note">Free generative AI · First use downloads about 880 MB and needs WebGPU in Chrome or Edge. The browser saves the model for later reports. Source text is sent to this app for document comparison; AI writing runs in your browser.</p>
+      <div class="actions">
+        <a class="button primary" href="#research-desk/${esc(project.id)}">Open research desk</a>
+        <button class="button secondary" data-action="analyze-evidence" data-id="${esc(project.id)}">Search and compare evidence</button>
+      </div>
+      <details class="ai-options"><summary>Optional browser AI synthesis</summary>
+        <button class="button secondary research-generate" data-action="analyze" data-id="${esc(project.id)}">${icon("spark")} Generate AI report</button>
+        <p class="ai-model-note">First use downloads about 880 MB and needs WebGPU in Chrome or Edge. Generation can take several minutes. Evidence reports work immediately without the model.</p>
+      </details>
     </section>
     <div class="project-hub-grid">
       <section class="panel resource-panel"><div class="resource-heading"><div><div class="eyebrow">01 · Your evidence</div><h2>Research documents</h2>
@@ -128,17 +133,19 @@ function legacyAcademicNotice(saved) {
     <div class="actions">${action("Create academic review","review-existing-research","search","primary",saved.id)}
     <a class="button secondary" href="#project/${esc(project.id)}">Open project</a></div></section>`;
 }
-async function runProjectAcademic(project, withAI=true) {
+async function runProjectAcademic(project, withAI=true, search=true, selectedPapers=null) {
   const documents=projectResearchDocuments(project);
   if (!documents.length) throw new Error("Add a research document or finding before generating a report.");
   const total=documents.reduce((n,d)=>n+d.text.trim().length,0);
   if (total<40) throw new Error("Your included research text must contain at least 40 characters.");
   if (total>150000) throw new Error("Combined research text must be at most 150,000 characters.");
-  if ((project.papers || []).length>12) throw new Error("A project can compare up to 12 papers at a time.");
+  const papers=selectedPapers || project.papers || [];
+  if (papers.length>12) throw new Error("A project can compare up to 12 papers at a time.");
+  if (!search && !papers.length) throw new Error("Select at least one saved paper to compare.");
   const payload={title:(project.academicTitle || academicSourceTitle(documents[0],project.name)).slice(0,200),
     question:(project.academicQuestion ?? project.question.slice(0,500)),
     documents:documents.map(d=>({title:String(d.name || "Research finding").slice(0,200),text:d.text.trim()})),
-    papers:(project.papers || []).map(p=>({...p,full_text:String(p.full_text || "").slice(0,150000)})),search:true};
+    papers:papers.map(p=>({...p,full_text:String(p.full_text || "").slice(0,150000)})),search};
   if (new TextEncoder().encode(JSON.stringify(payload)).byteLength>3_800_000)
     throw new Error("Combined research and paper text is too large for one report. Remove some full text and try again.");
   academicWorkStatus("Profiling your documents and searching scholarly indexes…");

@@ -1,9 +1,11 @@
 """Evidence-based academic review using local text analysis and public scholarly metadata."""
 from concurrent.futures import ThreadPoolExecutor
 from datetime import datetime, timezone
+from functools import lru_cache
 from io import BytesIO
 import os
 import re
+from time import monotonic
 from urllib.parse import urlparse
 from xml.sax.saxutils import escape
 
@@ -301,13 +303,20 @@ def valid_url(url):
         return ""
 
 
+@lru_cache(maxsize=256)
+def _cached_fetch(provider, query, time_bucket):
+    # Best-effort per-process cache. Failed requests are never cached.
+    return _fetch(provider, query)
+
+
 def collect(queries):
     def fetch(task):
         provider, query = task
         try:
-            return _fetch(provider, query), None
+            return _cached_fetch(provider, query, int(monotonic() // 300)), None
         except (httpx.HTTPError, ValueError, TypeError, KeyError):
             return [], f"{provider} was unavailable for one search. You can retry or add a paper manually."
+    queries = list(dict.fromkeys(q.strip() for q in queries if q.strip()))
     tasks = [(provider, query) for query in queries for provider in ("Crossref", "OpenAlex")]
     with ThreadPoolExecutor(max_workers=6) as pool:
         results = list(pool.map(fetch, tasks))
@@ -529,6 +538,26 @@ def search_literature(request: LiteratureSearchRequest):
 
 class AcademicExport(BaseModel):
     report: dict
+
+
+class ManuscriptSection(BaseModel):
+    title: str = Field(max_length=100)
+    text: str = Field(max_length=30_000)
+
+
+class ManuscriptExport(BaseModel):
+    title: str = Field(min_length=1, max_length=200)
+    sections: list[ManuscriptSection] = Field(max_length=12)
+    references: list[str] = Field(default_factory=list, max_length=200)
+
+
+@router.post("/manuscript/pdf")
+def export_manuscript(request: ManuscriptExport):
+    if any(len(ref) > 2000 for ref in request.references):
+        raise HTTPException(400, "A reference exceeds 2,000 characters.")
+    from .academic_pdf import render_manuscript_pdf
+    return Response(render_manuscript_pdf(request.model_dump()), media_type="application/pdf",
+                    headers={"Content-Disposition": 'attachment; filename="manuscript.pdf"'})
 
 
 def report_lines(report):
